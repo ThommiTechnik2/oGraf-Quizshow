@@ -517,6 +517,10 @@ class Quiz:
             raise ServerFehler(400, "Sendebild: aus, felder oder antworten")
         if was == "antworten" and not self.sp["aktiv"]:
             raise ServerFehler(409, "Keine Kategorie gewählt")
+        if was == "felder" and self.sp["aktiv"] and self.sp["aufgeloest"]:
+            # Nach dem Auflösen heisst «Felder» dasselbe wie «Übersicht»: Frage abschliessen,
+            # Wand zurück, Ergebnis ins Feld, anderes Team am Zug.
+            return self.uebersicht()
 
         def f():
             self.sp["sendebild"] = was
