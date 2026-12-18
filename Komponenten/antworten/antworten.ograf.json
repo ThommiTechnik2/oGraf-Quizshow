@@ -1,0 +1,69 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "io.github.thommitechnik2.quiz.antworten",
+  "version": "1.0",
+  "name": "Quiz – Frage und Antworten (Sendebild)",
+  "description": "Etikett (Team · Kategorie), Kopfzeile mit dem Fragetext, drei Antworten A/B/C. eingeloggt setzt einen Rahmen in Teamfarbe, richtig färbt die Antwort grün. playAction ein, stopAction aus, updateAction oder customActions ändern auf Sendung.",
+  "author": { "name": "ThommiTechnik2" },
+  "main": "graphic.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "renderRequirements": [
+    { "resolution": { "width": { "ideal": 1920 }, "height": { "ideal": 1080 } }, "frameRate": { "ideal": 50 } }
+  ],
+  "actionDurations": [
+    { "type": "playAction", "duration": 960 },
+    { "type": "stopAction", "duration": 280 },
+    { "type": "updateAction", "duration": -1 }
+  ],
+  "customActions": [
+    {
+      "id": "einloggen",
+      "name": "Antwort einloggen (Rahmen)",
+      "schema": {
+        "type": "object",
+        "properties": { "antwort": { "type": "string", "enum": ["A", "B", "C"], "title": "Antwort" } },
+        "required": ["antwort"]
+      }
+    },
+    {
+      "id": "aufloesen",
+      "name": "Auflösen (richtige Antwort grün)",
+      "schema": {
+        "type": "object",
+        "properties": { "richtig": { "type": "string", "enum": ["A", "B", "C"], "title": "Richtige Antwort" } },
+        "required": ["richtig"]
+      }
+    },
+    { "id": "zuruecksetzen", "name": "Rahmen und Grün entfernen", "schema": { "type": "object", "properties": {} } }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "kategorie": { "type": "string", "title": "Kategorie", "gddType": "single-line", "default": "Kategorie" },
+      "frage": { "type": "string", "title": "Frage", "gddType": "multi-line", "default": "Wie lautet die Frage?" },
+      "antworten": {
+        "type": "object",
+        "title": "Antworten",
+        "properties": {
+          "A": { "type": "string", "title": "A", "default": "Antwort A" },
+          "B": { "type": "string", "title": "B", "default": "Antwort B" },
+          "C": { "type": "string", "title": "C", "default": "Antwort C" }
+        }
+      },
+      "team": {
+        "type": "object",
+        "title": "Team, das dran ist",
+        "properties": {
+          "name": { "type": "string", "title": "Name" },
+          "index": { "type": "integer", "title": "0 = Team 1, 1 = Team 2" },
+          "farbe": { "type": "string", "title": "Farbe (leer = aus dem Design)" }
+        }
+      },
+      "eingeloggt": { "type": ["string", "null"], "enum": ["A", "B", "C", null], "title": "Eingeloggt", "default": null },
+      "richtig": { "type": ["string", "null"], "enum": ["A", "B", "C", null], "title": "Richtig (erst beim Auflösen)", "default": null },
+      "design": { "type": "object", "title": "Design (Farben, Schrift, siehe gemeinsam.mjs)" }
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "_hinweis": "Beispieldaten – gelten, solange noch keine quiz.json aus Grist geholt wurde. Gleicher Aufbau wie quiz.json. Fragen ohne sendung liegen im Pool.",
+  "punkteRichtig": 100,
+  "sendungen": [
+    {
+      "id": "S01",
+      "name": "Sendung 1",
+      "datum": "",
+      "teams": [
+        {
+          "name": "Team 1",
+          "prominent": "Prominente Person 1",
+          "foto": "team1.svg"
+        },
+        {
+          "name": "Team 2",
+          "prominent": "Prominente Person 2",
+          "foto": "team2.svg"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "name": "Sendung 2",
+      "datum": "",
+      "teams": [
+        {
+          "name": "Team 1",
+          "prominent": "Prominente Person 3",
+          "foto": "team1.svg"
+        },
+        {
+          "name": "Team 2",
+          "prominent": "Prominente Person 4",
+          "foto": "team2.svg"
+        }
+      ]
+    }
+  ],
+  "fragen": [
+    {
+      "id": "F001",
+      "sendung": "S01",
+      "feld": 1,
+      "kategorie": "Clever",
+      "frage": "Welche dieser Zahlen ist eine Primzahl?",
+      "A": "51",
+      "B": "57",
+      "C": "53",
+      "richtig": "C"
+    },
+    {
+      "id": "F002",
+      "sendung": "S01",
+      "feld": 2,
+      "kategorie": "Tierwelt",
+      "frage": "Wie viele Herzen hat ein Oktopus?",
+      "A": "Eins",
+      "B": "Zwei",
+      "C": "Drei",
+      "richtig": "C"
+    },
+    {
+      "id": "F003",
+      "sendung": "S01",
+      "feld": 3,
+      "kategorie": "Schweiz",
+      "frage": "Welcher Kanton hat die meisten Einwohnerinnen und Einwohner?",
+      "A": "Bern",
+      "B": "Zürich",
+      "C": "Waadt",
+      "richtig": "B"
+    },
+    {
+      "id": "F004",
+      "sendung": "S01",
+      "feld": 4,
+      "kategorie": "Weltall",
+      "frage": "Welcher Planet dreht sich am schnellsten um sich selbst?",
+      "A": "Jupiter",
+      "B": "Erde",
+      "C": "Mars",
+      "richtig": "A"
+    },
+    {
+      "id": "F005",
+      "sendung": "S01",
+      "feld": 5,
+      "kategorie": "Trick 17",
+      "frage": "Wofür steht die Abkürzung PIN bei der Bankkarte?",
+      "A": "Personal Identification Number",
+      "B": "Private Internet Number",
+      "C": "Personal Internal Note",
+      "richtig": "A"
+    },
+    {
+      "id": "F006",
+      "sendung": "S01",
+      "feld": 6,
+      "kategorie": "Essen",
+      "frage": "Woher stammt die Kartoffel ursprünglich?",
+      "A": "Aus Irland",
+      "B": "Aus Südamerika",
+      "C": "Aus Ostasien",
+      "richtig": "B"
+    },
+    {
+      "id": "F007",
+      "sendung": "S01",
+      "feld": 7,
+      "kategorie": "Musik",
+      "frage": "Wie viele Tasten hat ein gewöhnliches Klavier?",
+      "A": "76",
+      "B": "88",
+      "C": "96",
+      "richtig": "B"
+    },
+    {
+      "id": "F008",
+      "sendung": "S01",
+      "feld": 8,
+      "kategorie": "Körper",
+      "frage": "Welcher ist der längste Knochen im menschlichen Körper?",
+      "A": "Oberschenkelknochen",
+      "B": "Schienbein",
+      "C": "Oberarmknochen",
+      "richtig": "A"
+    },
+    {
+      "id": "F009",
+      "sendung": "S01",
+      "feld": 9,
+      "kategorie": "Erfindungen",
+      "frage": "Wo wurde das World Wide Web erfunden?",
+      "A": "Am MIT in Boston",
+      "B": "Am CERN in Genf",
+      "C": "Im Silicon Valley",
+      "richtig": "B"
+    },
+    {
+      "id": "F010",
+      "sendung": "S01",
+      "feld": 10,
+      "kategorie": "Sport",
+      "frage": "Wie lange dauert ein Drittel im Eishockey (reine Spielzeit)?",
+      "A": "15 Minuten",
+      "B": "20 Minuten",
+      "C": "25 Minuten",
+      "richtig": "B"
+    },
+    {
+      "id": "F011",
+      "sendung": "S01",
+      "feld": 11,
+      "kategorie": "Geografie",
+      "frage": "Welcher ist der längste Fluss Europas?",
+      "A": "Donau",
+      "B": "Rhein",
+      "C": "Wolga",
+      "richtig": "C"
+    },
+    {
+      "id": "F012",
+      "sendung": "S01",
+      "feld": 12,
+      "kategorie": "Im Haushalt",
+      "frage": "Was gibt die Einheit Kilowattstunde auf der Stromrechnung an?",
+      "A": "Leistung",
+      "B": "Energie",
+      "C": "Spannung",
+      "richtig": "B"
+    },
+    {
+      "id": "F013",
+      "sendung": "S02",
+      "feld": 1,
+      "kategorie": "Clever",
+      "frage": "Wie viele Kanten hat ein Würfel?",
+      "A": "8",
+      "B": "12",
+      "C": "6",
+      "richtig": "B"
+    },
+    {
+      "id": "F014",
+      "sendung": "",
+      "feld": null,
+      "kategorie": "Natur",
+      "frage": "Welche Farbe hat die Haut eines Eisbären?",
+      "A": "Weiss",
+      "B": "Rosa",
+      "C": "Schwarz",
+      "richtig": "C"
+    },
+    {
+      "id": "F015",
+      "sendung": "",
+      "feld": null,
+      "kategorie": "Sprache",
+      "frage": "Aus welcher Sprache stammt das Wort «Roboter»?",
+      "A": "Tschechisch",
+      "B": "Japanisch",
+      "C": "Englisch",
+      "richtig": "A"
+    }
+  ]
+}

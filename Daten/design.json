@@ -1,0 +1,3 @@
+{
+  "_hinweis": "Überschreibt den neutralen Platzhalter-Look aus Komponenten/_gemeinsam/js/gemeinsam.mjs. Nur eintragen, was abweichen soll. Schlüssel siehe DESIGN dort. Beispiel: \"akzent\": \"#ffcc00\""
+}

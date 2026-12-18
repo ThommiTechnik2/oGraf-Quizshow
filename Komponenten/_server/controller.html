@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz – Steuerung</title>
+<style>
+  :root { --bg:#111218; --panel:#1b1c25; --linie:#2c2d3a; --text:#e8e8ee; --grau:#8b8b9a; --akzent:#3dd6c4;
+          --gruen:#2fbf71; --rot:#e5484d; --orange:#f5a524; --t1:#e8634a; --t2:#4a9de8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.35 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--linie); }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  select, button { font:inherit; color:var(--text); background:#262735; border:1px solid var(--linie); border-radius:8px; padding:8px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--grau); }
+  button:disabled { opacity:.35; cursor:default; }
+  button.an { background:var(--orange); color:#111; border-color:var(--orange); font-weight:600; }
+  .punkt { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--rot); margin-right:6px; }
+  .punkt.ok { background:var(--gruen); }
+  .status { display:flex; gap:14px; color:var(--grau); font-size:13px; margin-left:auto; }
+  main { display:grid; grid-template-columns: 1fr 1fr; gap:16px; padding:16px; }
+  section { background:var(--panel); border:1px solid var(--linie); border-radius:12px; padding:14px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--grau); margin:0 0 10px; }
+  .teams { grid-column: 1 / -1; display:grid; grid-template-columns: 1fr auto 1fr; gap:16px; align-items:stretch; }
+  .team { border-radius:12px; padding:12px 16px; background:#20212d; border:2px solid transparent; display:flex; align-items:center; gap:14px; }
+  .team.dran { border-color:var(--tf); background:color-mix(in srgb, var(--tf) 22%, #20212d); }
+  .team .name { font-weight:600; font-size:17px; }
+  .team .prom { color:var(--grau); font-size:13px; }
+  .team .pkt { font-size:40px; font-weight:700; margin-left:auto; font-variant-numeric:tabular-nums; }
+  .team .zug { font-size:12px; background:var(--tf); color:#fff; border-radius:6px; padding:2px 8px; visibility:hidden; }
+  .team.dran .zug { visibility:visible; }
+  .team .klein { display:flex; flex-direction:column; gap:4px; }
+  .team .klein button { padding:2px 8px; font-size:12px; }
+  .meldungen { display:flex; flex-direction:column; justify-content:center; gap:6px; max-width:420px; font-size:13px; }
+  .meldungen .w { color:var(--orange); }
+  .meldungen .f { color:var(--rot); }
+  .raster { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .feld { position:relative; height:92px; border-radius:10px; background:#2b2542; border:2px solid #4a4170; color:#fff;
+          font-weight:700; text-transform:uppercase; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px 10px; }
+  .feld .nr { position:absolute; left:8px; top:4px; font-size:11px; color:var(--grau); font-weight:400; }
+  .feld.richtig { background:var(--tf); border-color:var(--tf); }
+  .feld.falsch { opacity:.35; text-decoration:line-through; }
+  .feld.aktiv { outline:3px solid var(--orange); outline-offset:2px; }
+  .feld.leer { visibility:hidden; }
+  .hinweis { color:var(--grau); font-size:12px; margin-top:8px; }
+  .frage .kat { color:var(--akzent); font-weight:700; text-transform:uppercase; }
+  .frage .text { font-size:20px; margin:6px 0 12px; min-height:54px; }
+  .abc { display:flex; flex-direction:column; gap:8px; }
+  .abc button { text-align:left; display:flex; gap:12px; align-items:center; padding:12px 14px; font-size:17px; }
+  .abc .b { width:30px; height:30px; border-radius:50%; background:var(--akzent); color:#111; display:flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+  .abc .loes { margin-left:auto; font-size:12px; color:var(--gruen); }
+  .abc button.eingeloggt { outline:3px solid var(--tf); }
+  .abc button.richtig { background:color-mix(in srgb, var(--gruen) 30%, #262735); }
+  .aktionen { display:flex; gap:10px; margin-top:12px; }
+  .aktionen button { flex:1; padding:14px; font-size:16px; font-weight:600; }
+  #aufloesen:not(:disabled) { background:var(--gruen); color:#fff; border-color:var(--gruen); }
+  .ergebnis { margin-top:10px; padding:8px 12px; border-radius:8px; display:none; font-weight:600; }
+  .ergebnis.richtig { display:block; background:var(--gruen); }
+  .ergebnis.falsch { display:block; background:var(--rot); }
+  .ausgaenge { grid-column: 1 / -1; display:flex; flex-wrap:wrap; gap:22px; align-items:center; }
+  .gruppe { display:flex; gap:6px; align-items:center; }
+  .gruppe span { color:var(--grau); margin-right:4px; }
+  .vorschau { grid-column: 1 / -1; display:flex; gap:16px; flex-wrap:wrap; }
+  .vs { display:flex; flex-direction:column; gap:4px; color:var(--grau); font-size:12px; }
+  .vs div { position:relative; overflow:hidden; border:1px solid var(--linie); border-radius:6px; background:#000; }
+  .vs iframe { position:absolute; left:0; top:0; border:0; transform-origin:0 0; pointer-events:none; }
+  .vs.sendung div { background:#3a4a55 repeating-conic-gradient(#3f505c 0 25%, #36454f 0 50%) 0 0/32px 32px; }
+  footer { display:flex; gap:10px; padding:0 16px 16px; }
+  footer .rechts { margin-left:auto; }
+  footer .datenstand { align-self:center; color:var(--grau); font-size:13px; }
+  kbd { font-size:11px; color:var(--grau); border:1px solid var(--linie); border-radius:4px; padding:0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quiz – Steuerung</h1>
+  <select id="sendung" title="Sendung"></select>
+  <div class="status" id="status"></div>
+</header>
+
+<main>
+  <div class="teams">
+    <div class="team" id="team0"></div>
+    <div class="meldungen" id="meldungen"></div>
+    <div class="team" id="team1"></div>
+  </div>
+
+  <section>
+    <h2>Wand – Kategorie wählen</h2>
+    <div class="raster" id="raster"></div>
+    <div class="hinweis">Klick = Kategorie wählen (Wand gross, Sendebild Antworten). Rechtsklick auf ein gespieltes Feld = zurücksetzen.</div>
+  </section>
+
+  <section class="frage">
+    <h2>Frage</h2>
+    <div class="kat" id="kat">–</div>
+    <div class="text" id="fragetext">Keine Kategorie gewählt</div>
+    <div class="abc" id="abc"></div>
+    <div class="aktionen">
+      <button id="aufloesen">Auflösen <kbd>Enter</kbd></button>
+      <button id="uebersicht">Übersicht <kbd>U</kbd></button>
+    </div>
+    <div class="ergebnis" id="ergebnis"></div>
+  </section>
+
+  <section class="ausgaenge">
+    <div class="gruppe"><span>Wand</span><button data-cmd="wand/ein">EIN</button><button data-cmd="wand/aus">AUS</button></div>
+    <div class="gruppe"><span>Sendebild</span><button data-cmd="sendebild/felder">Felder</button><button data-cmd="sendebild/antworten">Antworten</button><button data-cmd="sendebild/aus">AUS</button></div>
+    <div class="gruppe"><span>Moderation</span><button data-cmd="moderator/ein">EIN</button><button data-cmd="moderator/aus">AUS</button></div>
+    <div class="gruppe"><button data-cmd="neu-aufbauen" title="Alle Ausgänge mit dem aktuellen Stand neu laden">Ausgänge neu aufbauen</button><button data-cmd="leeren" data-frage="Alle drei Ausgänge leeren?">Leeren</button></div>
+  </section>
+
+  <section class="vorschau">
+    <div class="vs sendung"><b>Sendebild</b><div style="width:384px;height:216px"><iframe src="/renderer?ausgang=sendung&quelle=vorschau" style="width:1920px;height:1080px;transform:scale(.2)"></iframe></div></div>
+    <div class="vs"><b>Wand</b><div style="width:216px;height:162px"><iframe id="wandframe" src="/renderer?ausgang=wand&quelle=vorschau&hintergrund=%23000" style="width:1600px;height:1200px;transform:scale(.135)"></iframe></div></div>
+    <div class="vs"><b>Moderation (mit Lösung)</b><div style="width:384px;height:216px"><iframe src="/renderer?ausgang=moderator&quelle=vorschau&hintergrund=%23000" style="width:1920px;height:1080px;transform:scale(.2)"></iframe></div></div>
+  </section>
+</main>
+
+<footer>
+  <button data-cmd="neu-laden" id="neuladen" title="Fragen und Design neu einlesen (mit Grist: erst aus Grist holen)">Daten neu laden</button>
+  <span class="datenstand" id="datenstand"></span>
+  <button class="rechts" data-cmd="neues-spiel" data-frage="Punkte und alle Felder dieser Sendung auf null setzen?">Neues Spiel</button>
+</footer>
+
+<script>
+let Z = null
+let fehler = ''
+let zuletzt = ''
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const FARBEN = ['--t1', '--t2']
+const teamFarbe = t => (t && t.farbe) || `var(${FARBEN[t && t.index === 1 ? 1 : 0]})`
+
+async function cmd (pfad) {
+  try {
+    const r = await fetch('/quiz/' + pfad, { method: 'POST' })
+    const j = await r.json()
+    if (!r.ok) { fehler = j.title || `Fehler ${r.status}`; if (Z) zeichnen(Z); return }
+    fehler = ''
+    zeichnen(j)
+  } catch (e) { fehler = 'Server nicht erreichbar'; if (Z) zeichnen(Z) }
+}
+
+function zeichnen (z) {
+  // nur neu zeichnen, wenn sich etwas geändert hat (sonst gehen Klicks während des Abfragens verloren)
+  const stand = JSON.stringify(z) + fehler
+  if (stand === zuletzt) return
+  zuletzt = stand
+  Z = z
+  // Kopf
+  const sel = $('sendung')
+  const opt = z.sendungen.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.datum ? ' · ' + esc(s.datum) : ''}</option>`).join('')
+  if (sel.dataset.opt !== opt) { sel.innerHTML = opt; sel.dataset.opt = opt }
+  sel.value = z.sendung || ''
+  sel.disabled = !!z.aktiv
+  $('status').innerHTML = Object.entries(z.renderer).map(([k, r]) =>
+    `<span title="${r.casparcg ? 'CasparCG verbunden' : 'nur Vorschau/Browser'}"><span class="punkt ${r.verbunden ? 'ok' : ''}"></span>${esc(r.name)}${r.casparcg ? ' (CasparCG)' : ''}</span>`).join('')
+
+  // Teams
+  z.teams.forEach((t, i) => {
+    const el = $('team' + i)
+    el.style.setProperty('--tf', teamFarbe(t))
+    el.classList.toggle('dran', t.dran)
+    el.innerHTML = `<div><div class="name">${esc(t.name)} <span class="zug">am Zug</span></div><div class="prom">${esc(t.prominent)}</div></div>
+      <div class="pkt">${t.punkte}</div>
+      <div class="klein"><button data-cmd="punkte/${i + 1}/${z.punkteRichtig}">+${z.punkteRichtig}</button>
+        <button data-cmd="punkte/${i + 1}/-${z.punkteRichtig}">−${z.punkteRichtig}</button>
+        <button data-cmd="dran/${i + 1}" ${z.aktiv ? 'disabled' : ''}>am Zug</button></div>`
+  })
+  const m = []
+  if (fehler) m.push(`<div class="f">${esc(fehler)}</div>`)
+  for (const w of z.warnungen || []) m.push(`<div class="w">${esc(w)}</div>`)
+  if (z.meldung) m.push(`<div class="w">${esc(z.meldung)}</div>`)
+  for (const c of z.casparcg || []) if (c.meldung) m.push(`<div class="w">CasparCG ${esc(c.ausgang)}: ${esc(c.meldung)}</div>`)
+  $('meldungen').innerHTML = m.join('')
+
+  // Felder
+  $('raster').innerHTML = z.felder.map(f => {
+    const team = f.team !== undefined ? z.teams[f.team] : null
+    const kl = !f.kategorie ? 'leer' : f.status
+    return `<button class="feld ${kl} ${z.aktiv === f.nr ? 'aktiv' : ''}" data-feld="${f.nr}" data-status="${f.status}"
+      style="--tf:${team ? teamFarbe(team) : 'transparent'}" title="${f.antwort ? 'eingeloggt: ' + f.antwort : ''}">
+      <span class="nr">${f.nr}</span>${esc(f.kategorie)}</button>`
+  }).join('')
+
+  // Frage
+  const fr = z.frage
+  const dran = z.teams.find(t => t.dran)
+  document.querySelector('.frage').style.setProperty('--tf', teamFarbe(dran))
+  $('kat').textContent = fr ? `Feld ${z.aktiv} · ${fr.kategorie} · ${dran ? dran.name : ''} antwortet` : '–'
+  $('fragetext').textContent = fr ? fr.frage : 'Keine Kategorie gewählt'
+  $('abc').innerHTML = fr ? ['A', 'B', 'C'].map(b => `<button data-cmd="einloggen/${b}" ${z.aufgeloest ? 'disabled' : ''}
+      class="${z.eingeloggt === b ? 'eingeloggt' : ''} ${z.aufgeloest && fr.richtig === b ? 'richtig' : ''}">
+      <span class="b">${b}</span>${esc(fr[b])}${fr.richtig === b ? '<span class="loes">✓ Lösung</span>' : ''}</button>`).join('') : ''
+  $('aufloesen').disabled = !(fr && z.eingeloggt && !z.aufgeloest)
+  $('uebersicht').textContent = ''
+  $('uebersicht').innerHTML = (fr && !z.aufgeloest ? 'Abbrechen' : 'Übersicht') + ' <kbd>U</kbd>'
+  $('uebersicht').disabled = !fr && z.sendebild === 'felder'
+  const e = $('ergebnis')
+  e.className = 'ergebnis ' + (z.ergebnis || '')
+  e.textContent = z.ergebnis === 'richtig' ? `Richtig! +${z.punkteRichtig} für ${dran ? dran.name : ''}` : z.ergebnis === 'falsch' ? `Falsch, richtig ist ${fr.richtig}` : ''
+
+  // Datenquelle
+  const d = z.daten || {}
+  $('neuladen').textContent = d.grist ? 'Aus Grist neu laden' : 'Daten neu laden'
+  $('neuladen').disabled = !!z.aktiv
+  $('datenstand').textContent = `Daten: ${d.quelle || 'Datei'}${d.stand ? ', Stand ' + d.stand : ''}`
+
+  // Ausgänge
+  const an = { 'wand/ein': z.wand, 'wand/aus': !z.wand, 'moderator/ein': z.moderator, 'moderator/aus': !z.moderator,
+    'sendebild/felder': z.sendebild === 'felder', 'sendebild/antworten': z.sendebild === 'antworten', 'sendebild/aus': z.sendebild === 'aus' }
+  document.querySelectorAll('.ausgaenge button[data-cmd]').forEach(b => b.classList.toggle('an', !!an[b.dataset.cmd]))
+  document.querySelector('[data-cmd="sendebild/antworten"]').disabled = !z.aktiv
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button')
+  if (!b || b.disabled) return
+  if (b.dataset.feld) {
+    const nr = b.dataset.feld
+    if (b.dataset.status !== 'offen') {
+      if (confirm(`Feld ${nr} ist schon gespielt. Trotzdem nochmal spielen? (Zustand des Feldes wird gelöscht, Punkte bleiben)`)) cmd(`feld/${nr}?erzwingen=1`)
+      return
+    }
+    if (Z && Z.aktiv && !Z.aufgeloest && Z.aktiv !== Number(nr) && !confirm('Die laufende Frage abbrechen und diese Kategorie wählen?')) return
+    return cmd(`feld/${nr}`)
+  }
+  if (b.id === 'aufloesen') return cmd('aufloesen')
+  if (b.id === 'uebersicht') return cmd('uebersicht')
+  if (b.dataset.cmd) {
+    if (b.dataset.frage && !confirm(b.dataset.frage)) return
+    cmd(b.dataset.cmd)
+  }
+})
+document.addEventListener('contextmenu', ev => {
+  const b = ev.target.closest('button.feld')
+  if (!b) return
+  ev.preventDefault()
+  if (b.dataset.status !== 'offen' && confirm(`Feld ${b.dataset.feld} zurücksetzen? Punkte einer richtigen Antwort werden abgezogen.`)) cmd(`feld/${b.dataset.feld}/zuruecksetzen`)
+})
+$('sendung').addEventListener('change', ev => cmd('sendung/' + encodeURIComponent(ev.target.value)))
+document.addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'SELECT' || ev.metaKey || ev.ctrlKey || ev.altKey) return
+  const k = ev.key.toUpperCase()
+  if (['A', 'B', 'C'].includes(k) && Z && Z.frage && !Z.aufgeloest) cmd('einloggen/' + k)
+  else if (ev.key === 'Enter' && !$('aufloesen').disabled) { ev.preventDefault(); cmd('aufloesen') }
+  else if (k === 'U' && !$('uebersicht').disabled) cmd('uebersicht')
+})
+
+async function abfragen () {
+  try { const r = await fetch('/quiz/status'); if (r.ok) zeichnen(await r.json()) } catch (e) { /* nächster Versuch */ }
+}
+abfragen()
+setInterval(abfragen, 1000)
+</script>
+</body>
+</html>

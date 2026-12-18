@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Renderer Quiz</title>
+<!--
+  oGraf-Renderer, eine Seite pro Ausgang:
+    /renderer?ausgang=sendung     Sendebild 1920×1080 (Fill/Key)
+    /renderer?ausgang=wand        Wand 1600×1200
+    /renderer?ausgang=moderator   Moderationsmonitor 1920×1080 (mit Lösung!)
+  Gespielt vom HTML-Producer in CasparCG (PLAY 1-10 [HTML] http://…/renderer?ausgang=sendung&quelle=casparcg).
+  Zum Prüfen geht sie auch in jedem Browser.
+
+  Sie empfängt Befehle vom Grafik-Server (Server-Sent Events) und ruft die oGraf-Methoden auf:
+  load() -> playAction()/updateAction()/customAction() -> stopAction() -> dispose()
+
+  Hintergrund transparent. ?test=1 zeigt ein Prüfraster und Statusmeldungen, ?hintergrund=%23333 eine Farbe.
+-->
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: transparent; }
+  body { position: relative; }
+  .layer { position: absolute; inset: 0; }
+  .layer > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #status { position: absolute; left: 12px; top: 12px; z-index: 999; font: 14px/1.3 monospace; color: #fff;
+            background: rgba(0,0,0,0.6); padding: 4px 8px; display: none; }
+  body.test { background: #3a4a55 repeating-linear-gradient(0deg, transparent 0 99px, rgba(255,255,255,0.08) 99px 100px),
+                         repeating-linear-gradient(90deg, transparent 0 99px, rgba(255,255,255,0.08) 99px 100px); }
+  body.test #status { display: block; }
+</style>
+</head>
+<body>
+<div id="status">Renderer: verbinde …</div>
+<script type="module">
+const params = new URLSearchParams(location.search)
+const ausgang = params.get('ausgang') || 'sendung'
+let W = ausgang === 'wand' ? 1600 : 1920
+let H = ausgang === 'wand' ? 1200 : 1080
+if (params.get('test') === '1') document.body.classList.add('test')
+if (params.get('hintergrund')) document.body.style.background = params.get('hintergrund')
+document.title = `Renderer Quiz – ${ausgang}`
+const status = document.getElementById('status')
+const layers = new Map()        // layer -> {el, instanceId}
+let tagZaehler = 0
+
+function groesse (w, h) {
+  W = w; H = h
+  for (const el of [document.documentElement, document.body]) { el.style.width = `${W}px`; el.style.height = `${H}px` }
+}
+groesse(W, H)
+
+function layerDiv (n) {
+  let d = document.getElementById(`layer-${n}`)
+  if (!d) {
+    d = document.createElement('div')
+    d.id = `layer-${n}`
+    d.className = 'layer'
+    d.style.zIndex = String(10 + n)
+    document.body.appendChild(d)
+  }
+  return d
+}
+
+function zeige (text) { status.textContent = `${ausgang}: ${text}` }
+
+async function entfernen (n) {
+  const eintrag = layers.get(n)
+  if (!eintrag) return []
+  layers.delete(n)
+  try { await eintrag.el.dispose({}) } catch (e) { console.warn('dispose', e) }
+  eintrag.el.remove()
+  return [eintrag.instanceId]
+}
+
+function instanz (id) {
+  for (const [, e] of layers) if (e.instanceId === id) return e
+  return null
+}
+
+async function ausfuehren (b) {
+  if (b.typ === 'load') {
+    if (b.breite && b.hoehe && (b.breite !== W || b.hoehe !== H)) groesse(b.breite, b.hoehe)
+    await entfernen(b.layer)
+    const modul = await import(`${b.main}?v=${Date.now()}`)
+    const tag = `ograf-${b.graphicId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${++tagZaehler}`
+    customElements.define(tag, modul.default)
+    const el = document.createElement(tag)
+    layerDiv(b.layer).appendChild(el)
+    layers.set(b.layer, { el, instanceId: b.instanceId })
+    const ergebnis = await el.load({
+      data: b.data, renderType: 'realtime',
+      renderCharacteristics: { resolution: { width: W, height: H }, frameRate: 50 }
+    })
+    zeige(`Layer ${b.layer}: ${b.graphicId} geladen`)
+    return { ergebnis: ergebnis || { statusCode: 200 } }
+  }
+  if (b.typ === 'aktion') {
+    const e = instanz(b.instanceId)
+    if (!e) return { unbekannt: true }
+    const ergebnis = await e.el[b.methode](b.params || {})
+    zeige(`${b.methode} → ${JSON.stringify(ergebnis || { statusCode: 200 })}`)
+    return { ergebnis: ergebnis || { statusCode: 200 } }
+  }
+  if (b.typ === 'wiederherstellen') {
+    const da = layers.get(b.layer)
+    if (da && da.instanceId === b.load.instanceId) return { ok: true }
+    await ausfuehren(b.load)
+    if (b.schritt !== null && b.schritt !== undefined) {
+      await ausfuehren({ typ: 'aktion', instanceId: b.load.instanceId, methode: 'playAction',
+        params: { goto: b.schritt, skipAnimation: true } })
+    }
+    return { ok: true }
+  }
+  if (b.typ === 'clear') {
+    return { entfernt: await entfernen(b.layer) }
+  }
+  return { fehler: `Unbekannter Befehl ${b.typ}` }
+}
+
+let kette = Promise.resolve()
+function verbinden () {
+  const quelle = params.get('quelle') || ''   // «casparcg»: so erkennt der Grafik-Server, wer verbunden ist
+  const es = new EventSource(`/renderer/ereignisse?ausgang=${encodeURIComponent(ausgang)}&quelle=${encodeURIComponent(quelle)}`)
+  es.onopen = () => zeige('verbunden')
+  es.onerror = () => zeige('Verbindung unterbrochen, verbinde neu …')
+  es.onmessage = ev => {
+    const b = JSON.parse(ev.data)
+    // Befehle strikt nacheinander (load muss fertig sein, bevor playAction kommt)
+    kette = kette.then(async () => {
+      let antwort
+      try { antwort = await ausfuehren(b) } catch (e) { antwort = { fehler: String(e && e.message ? e.message : e) } }
+      try {
+        await fetch(`/renderer/antwort/${encodeURIComponent(ausgang)}/${b.id}`, { method: 'POST',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(antwort) })
+      } catch (e) { console.warn('Antwort nicht gesendet', e) }
+    })
+  }
+}
+verbinden()
+</script>
+</body>
+</html>

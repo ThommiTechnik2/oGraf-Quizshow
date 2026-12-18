@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+._*
+.DS_Store
+*.tmp
+# Spielstand der laufenden Sendung (Punkte, gespielte Felder)
+Daten/spielstand.json
+# Aus Grist geholt (lokaler Zwischenspeicher, Stand der Redaktion)
+Daten/quiz.json
+Daten/fotos/grist/

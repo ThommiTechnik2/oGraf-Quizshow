@@ -1,0 +1,67 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "io.github.thommitechnik2.quiz.felder",
+  "version": "1.0",
+  "name": "Quiz – Felder (Wand und Sendebild)",
+  "description": "12 Kategorien-Felder 4×3. ausgang=wand: 1600×1200 mit Hintergrund, ausgang=sendung: 1920×1080 transparent. gross = Index des gewählten Feldes, es wächst zur grossen Kategorie. Feldzustand offen | richtig (Foto, Rahmen in Teamfarbe) | falsch (ausgegraut, Strich). Zustandswechsel auf Sendung werden animiert. playAction ein, stopAction aus, updateAction ändert auf Sendung.",
+  "author": { "name": "ThommiTechnik2" },
+  "main": "graphic.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "renderRequirements": [
+    { "resolution": { "width": { "ideal": 1600 }, "height": { "ideal": 1200 } }, "frameRate": { "ideal": 50 } },
+    { "resolution": { "width": { "ideal": 1920 }, "height": { "ideal": 1080 } }, "frameRate": { "ideal": 50 } }
+  ],
+  "actionDurations": [
+    { "type": "playAction", "duration": -1 },
+    { "type": "stopAction", "duration": 280 },
+    { "type": "updateAction", "duration": -1 }
+  ],
+  "customActions": [
+    {
+      "id": "kategorie",
+      "name": "Kategorie gross zeigen",
+      "schema": {
+        "type": "object",
+        "properties": { "feld": { "type": "integer", "minimum": 1, "maximum": 12, "title": "Feld (1–12)" } },
+        "required": ["feld"]
+      }
+    },
+    { "id": "uebersicht", "name": "Zurück zur Übersicht", "schema": { "type": "object", "properties": {} } }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "ausgang": { "type": "string", "enum": ["wand", "sendung"], "title": "Ausgang", "default": "wand" },
+      "felder": {
+        "type": "array",
+        "title": "Felder (12)",
+        "maxItems": 12,
+        "items": {
+          "type": "object",
+          "properties": {
+            "nr": { "type": "integer", "title": "Feld" },
+            "kategorie": { "type": "string", "title": "Kategorie", "gddType": "single-line" },
+            "status": { "type": "string", "enum": ["offen", "richtig", "falsch"], "default": "offen", "title": "Zustand" },
+            "foto": { "type": "string", "title": "Foto (bei richtig)" },
+            "team": {
+              "type": "object", "title": "Team (bei richtig/falsch)",
+              "properties": { "index": { "type": "integer" }, "farbe": { "type": "string" } }
+            }
+          }
+        },
+        "default": []
+      },
+      "gross": { "type": ["integer", "null"], "title": "Grosse Kategorie (Index 0–11, leer = Übersicht)", "default": null },
+      "layout": {
+        "type": "object", "title": "Layout überschreiben",
+        "properties": {
+          "randX": { "type": "number" }, "randY": { "type": "number" },
+          "abstand": { "type": "number" }, "hintergrund": { "type": "boolean" }
+        }
+      },
+      "design": { "type": "object", "title": "Design (Farben, Schrift, siehe gemeinsam.mjs)" }
+    }
+  }
+}

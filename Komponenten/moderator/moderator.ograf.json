@@ -1,0 +1,46 @@
+{
+  "$schema": "https://ograf.ebu.io/v1/specification/json-schemas/graphics/schema.json",
+  "id": "io.github.thommitechnik2.quiz.moderator",
+  "version": "1.0",
+  "name": "Quiz – Moderationsmonitor (NICHT auf Sendung)",
+  "description": "Deckendes Vollbild für den Moderationsmonitor. Zeigt die richtige Antwort schon vor dem Auflösen. Teams mit Punkten oben, in der Übersicht die 12 Felder, sonst Frage, A/B/C, eingeloggt und Ergebnis. updateAction ändert sofort.",
+  "author": { "name": "ThommiTechnik2" },
+  "main": "graphic.mjs",
+  "supportsRealTime": true,
+  "supportsNonRealTime": false,
+  "stepCount": 1,
+  "renderRequirements": [
+    { "resolution": { "width": { "ideal": 1920 }, "height": { "ideal": 1080 } }, "frameRate": { "ideal": 50 } }
+  ],
+  "actionDurations": [
+    { "type": "playAction", "duration": 400 },
+    { "type": "stopAction", "duration": 280 },
+    { "type": "updateAction", "duration": 0 }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "teams": {
+        "type": "array", "title": "Teams", "maxItems": 2,
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" }, "prominent": { "type": "string" }, "punkte": { "type": "integer" },
+            "dran": { "type": "boolean" }, "index": { "type": "integer" }, "farbe": { "type": "string" }
+          }
+        }
+      },
+      "felder": { "type": "array", "title": "Felder (wie bei der Felder-Grafik)" },
+      "offen": { "type": "integer", "title": "Anzahl offener Felder" },
+      "feld": { "type": ["integer", "null"], "title": "Gewähltes Feld" },
+      "kategorie": { "type": "string", "title": "Kategorie" },
+      "frage": { "type": "string", "title": "Frage (leer = Übersicht)" },
+      "antworten": { "type": "object", "properties": { "A": { "type": "string" }, "B": { "type": "string" }, "C": { "type": "string" } } },
+      "richtig": { "type": ["string", "null"], "title": "Richtige Antwort (immer sichtbar)" },
+      "eingeloggt": { "type": ["string", "null"] },
+      "ergebnis": { "type": ["string", "null"], "enum": ["richtig", "falsch", null] },
+      "punkteRichtig": { "type": "integer" },
+      "design": { "type": "object" }
+    }
+  }
+}
