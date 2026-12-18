@@ -62,10 +62,18 @@ done
 # ---- Starten und am Leben halten --------------------------------------------
 PIDS=()
 beenden() { echo; echo "Beende …"; for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null; done; wait 2>/dev/null; exit 0; }
-trap beenden INT TERM
+trap beenden INT TERM HUP   # HUP: Terminalfenster geschlossen
 am_leben() {   # am_leben <Name> <Logdatei> <Befehl …>
   local name="$1" log="$2"; shift 2
-  ( while true; do "$@" >>"$log" 2>&1; echo "[$(date +%H:%M:%S)] $name beendet, starte neu …" >>"$log"; sleep 2; done ) &
+  # Das Programm läuft im Hintergrund der Schleife, damit die Schleife ein Beenden sofort
+  # weitergeben kann – sonst bliebe es nach dem Schliessen des Fensters herrenlos stehen.
+  ( kind=""
+    trap '[ -n "$kind" ] && kill "$kind" 2>/dev/null; exit 0' TERM HUP INT
+    while true; do
+      "$@" >>"$log" 2>&1 & kind=$!
+      wait "$kind"
+      echo "[$(date +%H:%M:%S)] $name beendet, starte neu …" >>"$log"; sleep 2
+    done ) &
   PIDS+=($!)
 }
 
