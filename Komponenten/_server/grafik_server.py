@@ -441,11 +441,16 @@ class Quiz:
             if a["sichtbar"]:
                 self._ausblenden(ausgang)
             r = api("POST", ausgang, "load", {"graphicId": grafik, "params": {"data": daten}})
-            a.update(instanz=r["graphicInstanceId"], grafik=grafik, daten=daten)
+            a.update(instanz=r["graphicInstanceId"], grafik=grafik, daten=daten, sichtbar=True)
             api("POST", ausgang, "playAction",
                 {"graphicInstanceId": a["instanz"], "params": {"goto": 0, "skipAnimation": skip}})
-            a["sichtbar"] = True
         except ServerFehler as e:
+            if e.code == 504 and a["instanz"]:
+                # Die Seite ist da, aber langsam (z. B. unsichtbar und gedrosselt). Der Befehl ist
+                # unterwegs und wird ausgeführt – den Stand NICHT verwerfen, sonst würde die Grafik
+                # beim nächsten Schritt neu geladen.
+                self.warnungen.append(f"{e.meldung} (langsam – Seite im Hintergrund?)")
+                return
             # Ausgang nicht erreichbar: der Ablauf geht trotzdem weiter. Verbindet die Seite wieder,
             # baut ausgang_herstellen() den Stand neu auf.
             a.update(instanz=None, grafik=None, sichtbar=False, daten=None)

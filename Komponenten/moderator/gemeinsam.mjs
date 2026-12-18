@@ -192,6 +192,14 @@ export class QuizGrafik extends HTMLElement {
   }
 
   _anim (el, keyframes, optionen, skip) {
+    // Ohne Animation, oder die Seite ist gerade unsichtbar (Hintergrund-Tab, minimiertes Fenster):
+    // Endzustand sofort setzen. Eine Web-Animation würde dort erst beim nächsten Bild fertig –
+    // und das kommt in einer unsichtbaren Seite nicht, die Grafik würde dem Server nie antworten.
+    if (skip || document.hidden) {
+      const ende = keyframes[keyframes.length - 1] || {}
+      for (const [k, v] of Object.entries(ende)) if (k !== 'offset' && k !== 'easing') el.style[k] = String(v)
+      return Promise.resolve()
+    }
     const a = el.animate(keyframes, { fill: 'forwards', ...optionen, ...(skip ? { duration: 0, delay: 0 } : {}) })
     this._laufend.add(a)
     return a.finished.then(() => {

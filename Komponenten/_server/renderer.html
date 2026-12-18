@@ -117,17 +117,26 @@ async function ausfuehren (b) {
 }
 
 let kette = Promise.resolve()
+const quelle = params.get('quelle') || ''     // «casparcg»: so erkennt der Grafik-Server, wer verbunden ist
 function verbinden () {
-  const quelle = params.get('quelle') || ''   // «casparcg»: so erkennt der Grafik-Server, wer verbunden ist
   const es = new EventSource(`/renderer/ereignisse?ausgang=${encodeURIComponent(ausgang)}&quelle=${encodeURIComponent(quelle)}`)
   es.onopen = () => zeige('verbunden')
   es.onerror = () => zeige('Verbindung unterbrochen, verbinde neu …')
   es.onmessage = ev => {
     const b = JSON.parse(ev.data)
+    // Vorschau (z. B. im Controller): Aktionen sofort bestätigen, damit eine gedrosselte oder
+    // weggescrollte Vorschau den Ablauf nie aufhält. Ausgeführt wird trotzdem, in derselben Reihenfolge.
+    const sofort = quelle === 'vorschau' && b.typ === 'aktion'
+    if (sofort) {
+      fetch(`/renderer/antwort/${encodeURIComponent(ausgang)}/${b.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ergebnis: { statusCode: 200, currentStep: b.methode === 'playAction' ? ((b.params || {}).goto ?? 0) : undefined } }) })
+        .catch(() => {})
+    }
     // Befehle strikt nacheinander (load muss fertig sein, bevor playAction kommt)
     kette = kette.then(async () => {
       let antwort
       try { antwort = await ausfuehren(b) } catch (e) { antwort = { fehler: String(e && e.message ? e.message : e) } }
+      if (sofort) { if (antwort && antwort.fehler) console.warn(b, antwort.fehler); return }
       try {
         await fetch(`/renderer/antwort/${encodeURIComponent(ausgang)}/${b.id}`, { method: 'POST',
           headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(antwort) })

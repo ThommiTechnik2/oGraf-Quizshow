@@ -74,7 +74,7 @@ if [ -n "$CASPAR_BIN" ]; then
   ok "CasparCG läuft (Protokoll: $LOGS/casparcg.log)"
 fi
 
-am_leben "Grafik-Server" "$LOGS/grafik.log" python3 "$SERVER_ORDNER/grafik_server.py" \
+am_leben "Grafik-Server" "$LOGS/grafik.log" python3 -u "$SERVER_ORDNER/grafik_server.py" \
   --host "$HOST" --port "$PORT" --wand "$WAND" \
   $([ -n "$CASPAR_BIN" ] && echo --casparcg 127.0.0.1:$CASPAR_PORT)
 
