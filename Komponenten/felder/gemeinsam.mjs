@@ -20,21 +20,28 @@ export const DESIGN = {
   schriftGewicht: 800,
   versalien: 'uppercase',      // uppercase | none
   hintergrund: '#15121f',      // Wand: Fläche hinter den Feldern
+  logo: '',                    // Wand-Ruhebild: Adresse eines Bildes, z. B. /daten/fotos/logo.png
+  titel: 'Quiz',               // Wand-Ruhebild ohne Logo: dieser Text
   feld: '#2b2542',             // Feld auf der Wand / Antwortbalken
   feldRand: '#4a4170',
   feldText: '#ffffff',
   akzent: '#3dd6c4',           // Rand der grossen Kategorie, Buchstaben A/B/C
   akzentText: '#15121f',
+  hervor: '#f5a524',           // hervorgehobene Kategorie (Vorstellen, Wahl)
+  hervorText: '#15121f',
   frage: '#ffffff',            // Kopfzeile mit dem Fragetext
   frageText: '#15121f',
   richtig: '#2fbf71',          // richtige Antwort
   richtigText: '#ffffff',
+  falsch: '#e5484d',           // eingeloggte Antwort, wenn sie falsch war
+  falschText: '#ffffff',
   strich: '#ff5a5f',           // diagonaler Strich bei falscher Antwort
   strichBreite: 14,
   falschDeckkraft: 0.35,       // ausgegraute Kategorie
   team1: '#e8634a',            // Teamfarben: Rahmen beim Einloggen, Rahmen um das Foto
   team2: '#4a9de8',
   rahmenBreite: 8,
+  punkteEinheit: 'P',          // hinter den Punkten im gewonnenen Feld, leer = nur die Zahl
   radius: 14
 }
 
@@ -48,7 +55,10 @@ export const ZEIT = {
   versatz: 60,       // Felder kommen nacheinander
   gross: 480,        // Feld wächst zur grossen Kategorie
   ergebnis: 600,     // Foto / Strich im Feld
-  wechsel: 240
+  wechsel: 240,
+  hervor: 160,       // Feld leuchtet auf / geht aus
+  aufleuchten: 400,  // gewähltes Feld leuchtet, bevor es gross wird
+  aufbau: 200        // Wand-Aufbau: Abstand, in dem die Kategorien erscheinen
 }
 
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
@@ -195,15 +205,20 @@ export class QuizGrafik extends HTMLElement {
     // Ohne Animation, oder die Seite ist gerade unsichtbar (Hintergrund-Tab, minimiertes Fenster):
     // Endzustand sofort setzen. Eine Web-Animation würde dort erst beim nächsten Bild fertig –
     // und das kommt in einer unsichtbaren Seite nicht, die Grafik würde dem Server nie antworten.
-    if (skip || document.hidden) {
-      const ende = keyframes[keyframes.length - 1] || {}
+    const ende = keyframes[keyframes.length - 1] || {}
+    const endzustand = () => {
       for (const [k, v] of Object.entries(ende)) if (k !== 'offset' && k !== 'easing') el.style[k] = String(v)
+    }
+    if (skip || document.hidden) {
+      endzustand()
       return Promise.resolve()
     }
-    const a = el.animate(keyframes, { fill: 'forwards', ...optionen, ...(skip ? { duration: 0, delay: 0 } : {}) })
+    const a = el.animate(keyframes, { fill: 'forwards', ...optionen })
     this._laufend.add(a)
+    // Endzustand selbst setzen statt commitStyles(): Safari übernimmt damit z. B. strokeDashoffset
+    // (SVG) nicht, nach cancel() sprang der Strich bei falscher Antwort wieder zurück.
     return a.finished.then(() => {
-      try { a.commitStyles() } catch (e) { /* Element nicht mehr im DOM */ }
+      endzustand()
       a.cancel()
     }).catch(() => {}).finally(() => this._laufend.delete(a))
   }

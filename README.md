@@ -52,7 +52,7 @@ geht es mit demselben Stand weiter; verbindet sich eine Renderer-Seite neu, baut
 von selbst wieder auf.
 
 Alle Befehle gehen auch per HTTP (für Companion): `/quiz/feld/5`, `/quiz/einloggen/B`, `/quiz/aufloesen`,
-`/quiz/uebersicht`, `/quiz/wand/ein`, `/quiz/sendebild/felder|antworten|aus`, `/quiz/moderator/ein`,
+`/quiz/uebersicht`, `/quiz/hervor/5` bzw. `/quiz/hervor/aus`, `/quiz/aufdecken` (nächste Antwort), `/quiz/wand/logo|felder|aus` (`wand/ein` = felder), `/quiz/sendebild/felder|antworten|aus`, `/quiz/moderator/ein`,
 `/quiz/punkte/1/100`, `/quiz/dran/2`, `/quiz/sendung/S02`, `/quiz/neues-spiel`, `/quiz/status`.
 
 ## Daten

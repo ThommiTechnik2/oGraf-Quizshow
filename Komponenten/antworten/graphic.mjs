@@ -4,8 +4,10 @@
  * Oben ein Etikett (Team, das dran ist · Kategorie), darunter die Kopfzeile mit dem Fragetext,
  * darunter die drei Antworten A, B, C nebeneinander.
  *
+ *   aufgedeckt: 0–3                      so viele Antworten sind lesbar (fehlt der Wert: alle)
  *   eingeloggt: "A" | "B" | "C" | null   die Antwort bekommt einen Rahmen in Teamfarbe
- *   richtig:    "A" | "B" | "C" | null   erst beim Auflösen gesetzt: die Antwort wird grün
+ *   richtig:    "A" | "B" | "C" | null   erst beim Auflösen gesetzt: die Antwort wird grün,
+ *                                        eine falsch eingeloggte Antwort rot
  *
  * Die Lösung steht also erst nach dem Auflösen in den Daten der Grafik.
  */
@@ -37,7 +39,9 @@ export default class QuizAntworten extends QuizGrafik {
                      justify-content:center; text-align:center; color:var(--frageText); line-height:1.12;
                      overflow:hidden; hyphens:manual; }
       .antwort { position:absolute; top:${G.antwortY}px; width:${aw}px; height:${G.antwortH}px; opacity:0; }
-      .antwort .flaeche, .antwort .gruen { position:absolute; inset:0; border-radius:var(--radius); }
+      .antwort .flaeche, .antwort .gruen, .antwort .rot { position:absolute; inset:0; border-radius:var(--radius); }
+      .antwort .rot { background:var(--falsch); opacity:0; }
+      .antwort.ist-falsch .text { color:var(--falschText); }
       .antwort .flaeche { background:var(--feld); box-shadow:inset 0 0 0 3px var(--feldRand); }
       .antwort .gruen { background:var(--richtig); opacity:0; }
       .antwort .buchstabe { position:absolute; left:16px; top:50%; width:64px; height:64px; margin-top:-32px;
@@ -57,7 +61,7 @@ export default class QuizAntworten extends QuizGrafik {
       <div class="etikett"><span class="punkt"></span><span class="team"></span><span class="kat"></span></div>
       <div class="frage"><div class="text"></div></div>
       ${BUCHSTABEN.map((b, i) => `<div class="antwort" data-b="${b}" style="left:${G.x + i * (aw + G.abstand)}px">
-          <div class="flaeche"></div><div class="gruen"></div><div class="buchstabe">${b}</div>
+          <div class="flaeche"></div><div class="gruen"></div><div class="rot"></div><div class="buchstabe">${b}</div>
           <div class="text"></div><div class="rahmen"></div></div>`).join('')}`
     const q = s => this._alles.querySelector(s)
     this._etikett = q('.etikett')
@@ -66,8 +70,19 @@ export default class QuizAntworten extends QuizGrafik {
     this._frage = q('.frage')
     this._frageText = q('.frage .text')
     this._antworten = Object.fromEntries([...this._alles.querySelectorAll('.antwort')].map(el => [el.dataset.b, {
-      el, text: el.querySelector('.text'), gruen: el.querySelector('.gruen'), rahmen: el.querySelector('.rahmen')
+      el, text: el.querySelector('.text'), gruen: el.querySelector('.gruen'), rot: el.querySelector('.rot'), rahmen: el.querySelector('.rahmen')
     }]))
+  }
+
+  /** Ist Antwort b lesbar? (Die Antworten werden der Reihe nach aufgedeckt.) */
+  _offen (b, d = this._data) {
+    const n = Number.isInteger(d.aufgedeckt) ? d.aufgedeckt : BUCHSTABEN.length
+    return BUCHSTABEN.indexOf(b) < n
+  }
+
+  /** War die eingeloggte Antwort b falsch? (erst nach dem Auflösen) */
+  _rot (b, d = this._data) {
+    return !!d.richtig && d.eingeloggt === b && d.richtig !== b
   }
 
   _texte (d = this._data) {
@@ -88,10 +103,13 @@ export default class QuizAntworten extends QuizGrafik {
       const x = this._antworten[b]
       x.text.textContent = (d.antworten || {})[b] || ''
       einpassen(x.text, 40, 22)
+      x.text.style.opacity = this._offen(b) ? '1' : '0'
       x.rahmen.style.opacity = d.eingeloggt === b ? '1' : '0'
       x.rahmen.style.transform = 'none'
       x.gruen.style.opacity = d.richtig === b ? '1' : '0'
       x.el.classList.toggle('ist-richtig', d.richtig === b)
+      x.rot.style.opacity = this._rot(b) ? '1' : '0'
+      x.el.classList.toggle('ist-falsch', this._rot(b))
     }
   }
 
@@ -146,6 +164,20 @@ export default class QuizAntworten extends QuizGrafik {
       } else if (!istGruen && warGruen) {
         a.push(this._anim(x.gruen, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'linear' }, skip))
       }
+      const warRot = this._rot(b, alt)
+      const istRot = this._rot(b, neu)
+      x.el.classList.toggle('ist-falsch', istRot)
+      if (istRot !== warRot) {
+        a.push(this._anim(x.rot, [{ opacity: warRot ? 1 : 0 }, { opacity: istRot ? 1 : 0 }], { duration: 300, easing: 'linear' }, skip))
+      }
+      const warOffen = this._offen(b, alt)
+      const istOffen = this._offen(b, neu)
+      if (istOffen && !warOffen) {
+        a.push(this._anim(x.text, [{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' }, skip))
+      } else if (!istOffen && warOffen) {
+        a.push(this._anim(x.text, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'linear' }, skip))
+      }
     }
     await Promise.all(a)
   }
@@ -155,6 +187,10 @@ export default class QuizAntworten extends QuizGrafik {
     if (id === 'einloggen') return BUCHSTABEN.includes(b) ? { eingeloggt: b } : null
     if (id === 'aufloesen') return BUCHSTABEN.includes(b) ? { richtig: b } : null
     if (id === 'zuruecksetzen') return { eingeloggt: null, richtig: null }
+    if (id === 'aufdecken') {
+      const n = Number(payload.anzahl)
+      return Number.isInteger(n) && n >= 0 && n <= BUCHSTABEN.length ? { aufgedeckt: n } : null
+    }
     return null
   }
 }

@@ -41,6 +41,12 @@
   .feld.richtig { background:var(--tf); border-color:var(--tf); }
   .feld.falsch { opacity:.35; text-decoration:line-through; }
   .feld.aktiv { outline:3px solid var(--orange); outline-offset:2px; }
+  .feld.hell { background:var(--orange); border-color:var(--orange); color:#111; }
+  .feld.hell .nr { color:#111; }
+  .modus { display:flex; gap:6px; align-items:center; margin-bottom:10px; color:var(--grau); font-size:13px; }
+  .modus button { padding:4px 10px; font-size:13px; }
+  .modus .rechts { margin-left:auto; }
+  .raster.hervorheben .feld { border-style:dashed; }
   .feld.leer { visibility:hidden; }
   .hinweis { color:var(--grau); font-size:12px; margin-top:8px; }
   .frage .kat { color:var(--akzent); font-weight:700; text-transform:uppercase; }
@@ -51,6 +57,8 @@
   .abc .loes { margin-left:auto; font-size:12px; color:var(--gruen); }
   .abc button.eingeloggt { outline:3px solid var(--tf); }
   .abc button.richtig { background:color-mix(in srgb, var(--gruen) 30%, #262735); }
+  .abc button.falsch { background:color-mix(in srgb, var(--rot) 30%, #262735); }
+  .abc button.verdeckt { opacity:.5; border-style:dashed; }
   .aktionen { display:flex; gap:10px; margin-top:12px; }
   .aktionen button { flex:1; padding:14px; font-size:16px; font-weight:600; }
   #aufloesen:not(:disabled) { background:var(--gruen); color:#fff; border-color:var(--gruen); }
@@ -88,8 +96,13 @@
 
   <section>
     <h2>Wand – Kategorie wählen</h2>
+    <div class="modus">Klick:
+      <button id="m-waehlen">Wählen</button><button id="m-hervor">Hervorheben <kbd>H</kbd></button>
+      <button class="rechts" id="hervoraus" data-cmd="hervor/aus">Hervorhebung aus <kbd>Esc</kbd></button></div>
     <div class="raster" id="raster"></div>
-    <div class="hinweis">Klick = Kategorie wählen (Wand gross, Sendebild Antworten). Rechtsklick auf ein gespieltes Feld = zurücksetzen.</div>
+    <div class="hinweis">Wählen: Klick = Kategorie wählen (Feld leuchtet auf und wird gross; standen die Felder auf dem Sendebild,
+      bleiben sie dort, die Frage kommt mit «Antworten» <kbd>F</kbd>, sonst gleich die Antworten). Hervorheben: Klick = Feld leuchtet auf, nochmal = aus.
+      Rechtsklick auf ein gespieltes Feld = zurücksetzen.</div>
   </section>
 
   <section class="frage">
@@ -98,6 +111,7 @@
     <div class="text" id="fragetext">Keine Kategorie gewählt</div>
     <div class="abc" id="abc"></div>
     <div class="aktionen">
+      <button id="aufdecken">Nächste Antwort <kbd>→</kbd></button>
       <button id="aufloesen">Auflösen <kbd>Enter</kbd></button>
       <button id="uebersicht">Übersicht <kbd>U</kbd></button>
     </div>
@@ -105,8 +119,8 @@
   </section>
 
   <section class="ausgaenge">
-    <div class="gruppe"><span>Wand</span><button data-cmd="wand/ein">EIN</button><button data-cmd="wand/aus">AUS</button></div>
-    <div class="gruppe"><span>Sendebild</span><button data-cmd="sendebild/felder">Felder</button><button data-cmd="sendebild/antworten">Antworten</button><button data-cmd="sendebild/aus">AUS</button></div>
+    <div class="gruppe"><span>Wand</span><button data-cmd="wand/logo" title="Ruhebild">Logo</button><button data-cmd="wand/felder" title="Von Logo aus: Aufbau mit Kategorien in zufälliger Reihenfolge">Felder</button><button data-cmd="wand/aus">AUS</button></div>
+    <div class="gruppe"><span>Sendebild</span><button data-cmd="sendebild/felder">Felder</button><button data-cmd="sendebild/antworten">Antworten <kbd>F</kbd></button><button data-cmd="sendebild/aus">AUS</button></div>
     <div class="gruppe"><span>Moderation</span><button data-cmd="moderator/ein">EIN</button><button data-cmd="moderator/aus">AUS</button></div>
     <div class="gruppe"><button data-cmd="neu-aufbauen" title="Alle Ausgänge mit dem aktuellen Stand neu laden">Ausgänge neu aufbauen</button><button data-cmd="leeren" data-frage="Alle drei Ausgänge leeren?">Leeren</button></div>
   </section>
@@ -128,6 +142,7 @@
 let Z = null
 let fehler = ''
 let zuletzt = ''
+let modus = 'waehlen'    // Klick auf ein Feld: waehlen | hervor (nur in diesem Browser)
 const $ = id => document.getElementById(id)
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const FARBEN = ['--t1', '--t2']
@@ -180,10 +195,12 @@ function zeichnen (z) {
   $('raster').innerHTML = z.felder.map(f => {
     const team = f.team !== undefined ? z.teams[f.team] : null
     const kl = !f.kategorie ? 'leer' : f.status
-    return `<button class="feld ${kl} ${z.aktiv === f.nr ? 'aktiv' : ''}" data-feld="${f.nr}" data-status="${f.status}"
+    return `<button class="feld ${kl} ${z.aktiv === f.nr ? 'aktiv' : ''} ${z.hervor === f.nr ? 'hell' : ''}" data-feld="${f.nr}" data-status="${f.status}"
       style="--tf:${team ? teamFarbe(team) : 'transparent'}" title="${f.antwort ? 'eingeloggt: ' + f.antwort : ''}">
       <span class="nr">${f.nr}</span>${esc(f.kategorie)}</button>`
   }).join('')
+
+  modusZeigen()
 
   // Frage
   const fr = z.frage
@@ -192,9 +209,12 @@ function zeichnen (z) {
   $('kat').textContent = fr ? `Feld ${z.aktiv} · ${fr.kategorie} · ${dran ? dran.name : ''} antwortet` : '–'
   $('fragetext').textContent = fr ? fr.frage : 'Keine Kategorie gewählt'
   $('abc').innerHTML = fr ? ['A', 'B', 'C'].map(b => `<button data-cmd="einloggen/${b}" ${z.aufgeloest ? 'disabled' : ''}
-      class="${z.eingeloggt === b ? 'eingeloggt' : ''} ${z.aufgeloest && fr.richtig === b ? 'richtig' : ''}">
+      class="${z.eingeloggt === b ? 'eingeloggt' : ''} ${z.aufgeloest && fr.richtig === b ? 'richtig' : ''}
+        ${z.aufgeloest && z.eingeloggt === b && fr.richtig !== b ? 'falsch' : ''} ${'ABC'.indexOf(b) >= z.aufgedeckt ? 'verdeckt' : ''}">
       <span class="b">${b}</span>${esc(fr[b])}${fr.richtig === b ? '<span class="loes">✓ Lösung</span>' : ''}</button>`).join('') : ''
   $('aufloesen').disabled = !(fr && z.eingeloggt && !z.aufgeloest)
+  $('aufdecken').disabled = !(fr && z.aufgedeckt < 3 && !z.aufgeloest && z.sendebild === 'antworten')
+  $('aufdecken').innerHTML = (fr && z.aufgedeckt < 3 ? `Antwort ${'ABC'[z.aufgedeckt]} zeigen` : 'Alle Antworten sichtbar') + ' <kbd>→</kbd>'
   $('uebersicht').textContent = ''
   $('uebersicht').innerHTML = (fr && !z.aufgeloest ? 'Abbrechen' : 'Übersicht') + ' <kbd>U</kbd>'
   $('uebersicht').disabled = !fr && z.sendebild === 'felder'
@@ -210,15 +230,31 @@ function zeichnen (z) {
   $('datenstand').textContent = `Daten: ${d.quelle || 'Datei'}${d.stand ? ', Stand ' + d.stand : ''}`
 
   // Ausgänge
-  const an = { 'wand/ein': z.wand, 'wand/aus': !z.wand, 'moderator/ein': z.moderator, 'moderator/aus': !z.moderator,
+  const an = { 'wand/logo': z.wand === 'logo', 'wand/felder': z.wand === 'felder', 'wand/aus': z.wand === 'aus', 'moderator/ein': z.moderator, 'moderator/aus': !z.moderator,
     'sendebild/felder': z.sendebild === 'felder', 'sendebild/antworten': z.sendebild === 'antworten', 'sendebild/aus': z.sendebild === 'aus' }
   document.querySelectorAll('.ausgaenge button[data-cmd]').forEach(b => b.classList.toggle('an', !!an[b.dataset.cmd]))
   document.querySelector('[data-cmd="sendebild/antworten"]').disabled = !z.aktiv
 }
 
+function modusZeigen () {
+  const geht = !(Z && Z.aktiv)                 // während einer Frage gibt es nichts hervorzuheben
+  if (!geht) modus = 'waehlen'
+  $('m-waehlen').classList.toggle('an', modus === 'waehlen')
+  $('m-hervor').classList.toggle('an', modus === 'hervor')
+  $('m-hervor').disabled = !geht
+  $('hervoraus').disabled = !(Z && Z.hervor)
+  $('raster').classList.toggle('hervorheben', modus === 'hervor')
+}
+function modusSetzen (m) { modus = m; modusZeigen() }
+
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button')
   if (!b || b.disabled) return
+  if (b.id === 'm-waehlen') return modusSetzen('waehlen')
+  if (b.id === 'm-hervor') return modusSetzen('hervor')
+  if (b.dataset.feld && modus === 'hervor') {
+    return cmd(Z && Z.hervor === Number(b.dataset.feld) ? 'hervor/aus' : `hervor/${b.dataset.feld}`)
+  }
   if (b.dataset.feld) {
     const nr = b.dataset.feld
     if (b.dataset.status !== 'offen') {
@@ -229,6 +265,7 @@ document.addEventListener('click', ev => {
     return cmd(`feld/${nr}`)
   }
   if (b.id === 'aufloesen') return cmd('aufloesen')
+  if (b.id === 'aufdecken') return cmd('aufdecken')
   if (b.id === 'uebersicht') return cmd('uebersicht')
   if (b.dataset.cmd) {
     if (b.dataset.frage && !confirm(b.dataset.frage)) return
@@ -248,6 +285,10 @@ document.addEventListener('keydown', ev => {
   if (['A', 'B', 'C'].includes(k) && Z && Z.frage && !Z.aufgeloest) cmd('einloggen/' + k)
   else if (ev.key === 'Enter' && !$('aufloesen').disabled) { ev.preventDefault(); cmd('aufloesen') }
   else if (k === 'U' && !$('uebersicht').disabled) cmd('uebersicht')
+  else if (ev.key === 'ArrowRight' && !$('aufdecken').disabled) { ev.preventDefault(); cmd('aufdecken') }
+  else if (k === 'F' && Z && Z.aktiv && Z.sendebild !== 'antworten') cmd('sendebild/antworten')
+  else if (k === 'H' && !$('m-hervor').disabled) modusSetzen(modus === 'hervor' ? 'waehlen' : 'hervor')
+  else if (ev.key === 'Escape' && Z && Z.hervor) cmd('hervor/aus')
 })
 
 async function abfragen () {

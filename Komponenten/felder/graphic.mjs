@@ -6,12 +6,17 @@
  *   wand     1600×1200, mit Hintergrundfläche (die Wand ist ein eigenes Bild, kein Key)
  *   sendung  1920×1080, nur die Felder, dazwischen transparent (Fill/Key)
  *
- * data.gross = Index des gewählten Feldes: das Feld wächst zur grossen Kategorie (nur Wand).
- * Zustand je Feld: offen | richtig (Foto des Prominenten, Rahmen in Teamfarbe)
+ * data.gross = Index des gewählten Feldes: das Feld leuchtet kurz auf und wächst zur grossen
+ *              Kategorie (Wand: ganze Fläche, Sendebild: Bereich der Felder).
+ * data.hervor = Index eines Feldes, das aufleuchtet (Vorstellen der Kategorien), null = keins.
+ * data.logo   = true: Ruhebild (Logo bzw. Titel aus dem Design) statt der Felder (nur Wand).
+ *              Von dort zu den Feldern läuft der Aufbau: leeres Raster, dann die Kategorien
+ *              in zufälliger Reihenfolge. Auf der Wand läuft dieser Aufbau auch beim Einblenden.
+ * Zustand je Feld: offen | richtig (Foto des Prominenten, Rahmen in Teamfarbe, Punkte in der Ecke)
  *                  | falsch (ausgegraut, diagonaler Strich) | leer (kein Feld)
  * Ändert sich der Zustand auf Sendung, läuft die Ergebnis-Animation im Feld.
  */
-import { QuizGrafik, ZEIT, einpassen, teamFarbe } from './gemeinsam.mjs'
+import { QuizGrafik, ZEIT, einpassen, esc, teamFarbe } from './gemeinsam.mjs'
 
 const SPALTEN = 4
 const ZEILEN = 3
@@ -31,19 +36,26 @@ export default class QuizFelder extends QuizGrafik {
       .feld { position:absolute; opacity:0; }
       .flaeche { position:absolute; inset:0; background:var(--feld); border-radius:var(--radius);
                  box-shadow:inset 0 0 0 3px var(--feldRand); }
+      .hell { position:absolute; inset:0; background:var(--hervor); border-radius:var(--radius); opacity:0; }
+      .feld.ist-hell .text { color:var(--hervorText); }
       .text { position:absolute; left:8%; right:8%; top:10%; bottom:10%; display:flex; align-items:center;
               justify-content:center; text-align:center; line-height:1.05; overflow:hidden;
               hyphens:manual; text-transform:var(--versalien); color:var(--feldText); }
       .foto { position:absolute; inset:0; border-radius:var(--radius); overflow:hidden; opacity:0;
               background:var(--feld); }
       .foto img { width:100%; height:100%; object-fit:cover; }
+      .foto .punkte { position:absolute; left:calc(var(--rahmenBreite) + 6px); top:calc(var(--rahmenBreite) + 2px);
+                      z-index:1; color:var(--feldText); text-shadow:0 2px 6px rgba(0,0,0,.7); line-height:1; }
       .foto::after { content:''; position:absolute; inset:0; border-radius:var(--radius);
                      box-shadow:inset 0 0 0 var(--rahmenBreite) var(--teamfarbe, var(--akzent)); }
       .strich { position:absolute; left:0; top:0; overflow:visible; }
       .strich line { stroke:var(--strich); stroke-width:var(--strichBreite); stroke-linecap:round; }
       .gross { position:absolute; opacity:0; }
-      .gross .flaeche { box-shadow:inset 0 0 0 6px var(--akzent); }
-      .gross .text { left:8%; right:8%; top:12%; bottom:12%; line-height:1.0; }
+      .logo { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; opacity:0; }
+      .logo img { max-width:70%; max-height:70%; object-fit:contain; }
+      .logo .titel { color:var(--feldText); font-size:160px; text-align:center; line-height:1; text-transform:var(--versalien); }
+      .gross .flaeche { background:var(--hervor); box-shadow:inset 0 0 0 6px var(--akzent); }
+      .gross .text { left:8%; right:8%; top:12%; bottom:12%; line-height:1.0; color:var(--hervorText); }
     `
   }
 
@@ -69,15 +81,16 @@ export default class QuizFelder extends QuizGrafik {
       const r = this._rect(i)
       const p = Math.min(r.w, r.h) * 0.1
       return `<div class="feld" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px">
-          <div class="flaeche"></div><div class="text"></div>
-          <div class="foto"><img alt=""></div>
+          <div class="flaeche"></div><div class="hell"></div><div class="text"></div>
+          <div class="foto"><img alt=""><div class="punkte"></div></div>
           <svg class="strich" width="${r.w}" height="${r.h}"><line x1="${p}" y1="${p}" x2="${r.w - p}" y2="${r.h - p}"/></svg>
         </div>`
     }).join('')
-    this._alles.innerHTML = `<div class="hg"></div>${felder}
+    this._alles.innerHTML = `<div class="hg"></div><div class="logo"></div>${felder}
       <div class="gross"><div class="flaeche"></div><div class="text"></div></div>`
     const q = s => this._alles.querySelector(s)
     this._hg = q('.hg')
+    this._logo = q('.logo')
     this._felder = [...this._alles.querySelectorAll('.feld')].map((el, i) => {
       const line = el.querySelector('line')
       const r = this._rect(i)
@@ -87,10 +100,56 @@ export default class QuizFelder extends QuizGrafik {
       // so bleibt auch die runde Kappe unsichtbar.
       line.style.strokeDasharray = `${laenge}px ${laenge * 2}px`
       line.style.strokeDashoffset = `${laenge + 40}px`
-      return { el, r, laenge, line, flaeche: el.querySelector('.flaeche'), text: el.querySelector('.text'),
-        foto: el.querySelector('.foto'), img: el.querySelector('img'), zustand: null }
+      return { el, r, laenge, line, flaeche: el.querySelector('.flaeche'), hell: el.querySelector('.hell'), text: el.querySelector('.text'),
+        foto: el.querySelector('.foto'), img: el.querySelector('img'), punkte: el.querySelector('.punkte'), zustand: null }
     })
     this._gross = { el: q('.gross'), text: q('.gross .text') }
+  }
+
+  /** Index des hervorgehobenen Feldes oder null (leere Felder leuchten nicht). */
+  _hervor (daten = this._data) {
+    const h = daten.hervor
+    if (!Number.isInteger(h) || h < 0 || h >= ANZAHL) return null
+    const f = (daten.felder || [])[h]
+    return f && f.kategorie ? h : null
+  }
+
+  _hellSetzen (i, an) {
+    const f = this._felder[i]
+    f.hell.style.opacity = an ? '1' : '0'
+    f.el.classList.toggle('ist-hell', an)
+  }
+
+  _punkteSetzen (f, d) {
+    const n = d.status === 'richtig' && Number.isFinite(d.punkte) ? d.punkte : null
+    const einheit = this._design.punkteEinheit ? `\u2009${this._design.punkteEinheit}` : ''
+    f.punkte.textContent = n === null ? '' : `${n}${einheit}`
+    f.punkte.style.fontSize = `${Math.round(Math.min(f.r.w, f.r.h) * 0.13)}px`
+  }
+
+  _logoSetzen () {
+    const d = this._design
+    const inhalt = d.logo ? `<img alt="" src="${esc(d.logo)}">` : `<div class="titel">${esc(d.titel || '')}</div>`
+    if (this._logo.dataset.inhalt !== inhalt) { this._logo.innerHTML = inhalt; this._logo.dataset.inhalt = inhalt }
+  }
+
+  /** Wand-Aufbau: alle Felder leer zugleich, dann die Kategorien in zufälliger Reihenfolge. */
+  async _aufbau (skip) {
+    const da = this._felder.map((f, i) => i).filter(i => this._feldDaten(i).status !== 'leer')
+    da.forEach(i => { this._felder[i].text.style.opacity = '0' })
+    await Promise.all(da.map(i => this._anim(this._felder[i].el, [{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'scale(1)' }],
+      { duration: ZEIT.ein, easing: 'cubic-bezier(.2,.8,.2,1)' }, skip)))
+    const reihe = da.slice()
+    for (let k = reihe.length - 1; k > 0; k--) {        // mischen
+      const j = Math.floor(Math.random() * (k + 1));
+      [reihe[k], reihe[j]] = [reihe[j], reihe[k]]
+    }
+    await Promise.all(reihe.map((i, k) => {
+      const f = this._felder[i]
+      const ziel = this._zustandsStil(this._feldDaten(i).status, f).text
+      return this._anim(f.text, [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: ziel, transform: 'scale(1)' }],
+        { duration: ZEIT.ein, delay: k * ZEIT.aufbau, easing: 'cubic-bezier(.2,.8,.2,1)' }, skip)
+    }))
   }
 
   _feldDaten (i) {
@@ -102,7 +161,10 @@ export default class QuizFelder extends QuizGrafik {
 
   _setzen () {
     this._hg.style.display = this._layout.hintergrund ? '' : 'none'
+    this._logoSetzen()
     this._felder.forEach((f, i) => this._feldSetzen(i, this._feldDaten(i)))
+    const h = this._hervor()
+    this._felder.forEach((f, i) => this._hellSetzen(i, i === h))
     const g = this._data.gross
     if (g !== null && g !== undefined && this._feldDaten(g).status !== 'leer') this._grossSetzen(g)
     else this._gross.el.style.opacity = '0'
@@ -117,6 +179,7 @@ export default class QuizFelder extends QuizGrafik {
     }
     f.el.style.setProperty('--teamfarbe', d.status === 'richtig' ? teamFarbe(this._design, d.team) : '')
     if (d.foto && f.img.getAttribute('src') !== d.foto) f.img.setAttribute('src', d.foto)
+    this._punkteSetzen(f, d)
     const st = this._zustandsStil(d.status, f)
     f.foto.style.opacity = st.foto
     f.foto.style.transform = 'none'
@@ -151,6 +214,15 @@ export default class QuizFelder extends QuizGrafik {
     if (this._layout.hintergrund) {
       a.push(this._anim(this._hg, [{ opacity: 0 }, { opacity: 1 }], { duration: ZEIT.ein, easing: 'linear' }, skip))
     }
+    if (this._data.logo) {
+      a.push(this._anim(this._logo, [{ opacity: 0 }, { opacity: 1 }], { duration: ZEIT.ein, easing: 'linear' }, skip))
+      await Promise.all(a)
+      return
+    }
+    if (this._data.ausgang === 'wand') {
+      await Promise.all([...a, this._aufbau(skip)])
+      return
+    }
     let n = 0
     this._felder.forEach((f, i) => {
       if (this._feldDaten(i).status === 'leer') return
@@ -168,6 +240,7 @@ export default class QuizFelder extends QuizGrafik {
   async _aus (skip) {
     await this._anim(this._alles, [{ opacity: 1 }, { opacity: 0 }], { duration: ZEIT.aus, easing: 'ease-out' }, skip)
     this._hg.style.opacity = '0'
+    this._logo.style.opacity = '0'
     this._felder.forEach(f => { f.el.style.opacity = '0' })
     this._gross.el.style.opacity = '0'
     this._alles.style.opacity = '1'
@@ -179,10 +252,38 @@ export default class QuizFelder extends QuizGrafik {
     if (alt.ausgang !== neu.ausgang || JSON.stringify(alt.layout) !== JSON.stringify(neu.layout)) {
       // anderes Layout: neu aufbauen, ohne Animation
       this._aufbauen(); this._setzen()
-      this._felder.forEach((f, i) => { if (this._feldDaten(i).status !== 'leer') f.el.style.opacity = '1' })
+      this._felder.forEach((f, i) => { if (this._feldDaten(i).status !== 'leer' && !neu.logo) f.el.style.opacity = '1' })
       if (this._layout.hintergrund) this._hg.style.opacity = '1'
+      this._logo.style.opacity = neu.logo ? '1' : '0'
       return
     }
+    if (!!alt.logo !== !!neu.logo) {
+      this._logoSetzen()
+      if (neu.logo) {          // Felder → Ruhebild
+        await Promise.all(this._felder.map(f => this._anim(f.el, [{ opacity: getComputedStyle(f.el).opacity }, { opacity: 0 }],
+          { duration: ZEIT.aus, easing: 'ease-out' }, skip)))
+        this._gross.el.style.opacity = '0'
+        await this._anim(this._logo, [{ opacity: 0 }, { opacity: 1 }], { duration: ZEIT.ein, easing: 'linear' }, skip)
+      } else {                 // Ruhebild → Felder: der Aufbau
+        const h = this._hervor()
+        this._felder.forEach((f, i) => { this._feldSetzen(i, this._feldDaten(i)); this._hellSetzen(i, i === h) })
+        await this._anim(this._logo, [{ opacity: 1 }, { opacity: 0 }], { duration: ZEIT.aus, easing: 'ease-out' }, skip)
+        await this._aufbau(skip)
+        const g = neu.gross ?? null
+        if (g !== null && this._feldDaten(g).status !== 'leer') await this._grossEin(g, skip)
+      }
+      return
+    }
+    if (neu.logo) { this._logoSetzen(); return }   // im Ruhebild ändert sich an den Feldern nichts Sichtbares
+    // 0. Hervorhebung wechseln (läuft nebenher, damit sie dem Moderator ohne Verzögerung folgt)
+    const ah = this._hervor(alt)
+    const nh = this._hervor(neu)
+    const neuGross = ng !== null && ng !== ag && this._feldDaten(ng).status !== 'leer'
+    const hell = ah === nh ? null : Promise.all([
+      // leuchtet das gewählte Feld schon, bleibt es an, bis die grosse Kategorie es verdeckt
+      ah !== null && !(neuGross && ah === ng) ? this._hell(ah, false, skip) : null,
+      nh !== null ? this._hell(nh, true, skip) : null
+    ])
     // 1. grosse Kategorie schliessen
     if (ag !== null && ag !== ng) await this._grossAus(ag, skip)
     // 2. Felder, die sich geändert haben
@@ -200,8 +301,24 @@ export default class QuizFelder extends QuizGrafik {
       return this._ergebnis(i, n, skip)
     }))
     // 3. grosse Kategorie öffnen
-    if (ng !== null && ng !== ag && this._feldDaten(ng).status !== 'leer') await this._grossEin(ng, skip)
+    if (neuGross) {
+      // wie bei der Wahl im Studio: Feld leuchtet kurz auf, dann wächst es
+      const f = this._felder[ng]
+      if (!f.el.classList.contains('ist-hell')) await this._hell(ng, true, skip)
+      await this._anim(f.hell, [{ opacity: 1 }, { opacity: 1 }], { duration: ZEIT.aufleuchten }, skip)
+      await this._grossEin(ng, skip)
+      this._hellSetzen(ng, false)            // liegt jetzt unter der grossen Kategorie
+    }
     else if (ng !== null && ng === ag) this._grossSetzen(ng)   // gleiche Kategorie, Text evtl. neu
+    await hell
+  }
+
+  /** Feld leuchtet auf bzw. geht aus. */
+  async _hell (i, an, skip) {
+    const f = this._felder[i]
+    const von = getComputedStyle(f.hell).opacity
+    f.el.classList.toggle('ist-hell', an)
+    await this._anim(f.hell, [{ opacity: von }, { opacity: an ? 1 : 0 }], { duration: ZEIT.hervor, easing: 'linear' }, skip)
   }
 
   /** Ergebnis-Animation im Feld: Foto bei richtig, Ausgrauen und Strich bei falsch. */
@@ -210,6 +327,7 @@ export default class QuizFelder extends QuizGrafik {
     const vorher = f.zustand
     f.el.style.setProperty('--teamfarbe', d.status === 'richtig' ? teamFarbe(this._design, d.team) : '')
     if (d.foto && f.img.getAttribute('src') !== d.foto) f.img.setAttribute('src', d.foto)
+    this._punkteSetzen(f, d)
     const ziel = this._zustandsStil(d.status, f)
     const jetzt = this._zustandsStil(vorher, f)
     const t = ZEIT.ergebnis
@@ -261,6 +379,10 @@ export default class QuizFelder extends QuizGrafik {
       return Number.isInteger(n) && n >= 1 && n <= ANZAHL ? { gross: n - 1 } : null
     }
     if (id === 'uebersicht') return { gross: null }
+    if (id === 'hervor') {
+      const n = Number(payload.feld)
+      return Number.isInteger(n) && n >= 1 && n <= ANZAHL ? { hervor: n - 1 } : { hervor: null }
+    }
     return null
   }
 }

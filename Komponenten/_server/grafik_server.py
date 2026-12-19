@@ -301,9 +301,11 @@ def leerer_spielstand():
         "punkte": [0, 0],
         "dran": 0,               # Team 0 oder 1
         "aktiv": None,           # gewähltes Feld 1–12
+        "hervor": None,          # Feld 1–12, das auf Wand und Sendebild aufleuchtet (Vorstellen)
+        "aufgedeckt": 0,         # so viele Antworten sind auf dem Sendebild lesbar (0–3)
         "eingeloggt": None,      # "A" | "B" | "C"
         "aufgeloest": False,
-        "wand": False,           # Felder auf der Wand
+        "wand": "aus",           # Wand: aus | logo (Ruhebild) | felder
         "sendebild": "aus",      # aus | felder | antworten
         "moderator": True,       # Moderationsmonitor (läuft normalerweise immer)
     }
@@ -338,6 +340,8 @@ class Quiz:
             gespeichert = json_lesen(ARGS.spielstand, None)
             if gespeichert and self.sp == leerer_spielstand():
                 self.sp = {**leerer_spielstand(), **gespeichert}
+                if isinstance(self.sp["wand"], bool):      # alter Spielstand: Wand war ein/aus
+                    self.sp["wand"] = "felder" if self.sp["wand"] else "aus"
             ids = [s["id"] for s in self.daten["sendungen"]]
             if self.sp["sendung"] not in ids:
                 self.sp["sendung"] = ids[0] if ids else None
@@ -391,9 +395,12 @@ class Quiz:
                 eintrag["team"] = {"index": t["index"], "farbe": t["farbe"]}
                 if zustand == "richtig":
                     eintrag["foto"] = t["foto"]
+                    eintrag["punkte"] = st.get("punkte", self.daten["punkteRichtig"])
             felder.append(eintrag)
-        gross = self.sp["aktiv"] - 1 if ausgang == "wand" and self.sp["aktiv"] else None
-        return {"ausgang": ausgang, "felder": felder, "gross": gross, "design": self.design}
+        gross = self.sp["aktiv"] - 1 if ausgang in ("wand", "sendung") and self.sp["aktiv"] else None
+        hervor = self.sp.get("hervor")
+        hervor = hervor - 1 if hervor and not self.sp["aktiv"] else None
+        return {"ausgang": ausgang, "felder": felder, "gross": gross, "hervor": hervor, "design": self.design}
 
     def _moderator_daten(self):
         teams = self.teams()
@@ -424,6 +431,7 @@ class Quiz:
         return {"kategorie": f.get("kategorie", ""), "frage": f.get("frage", ""),
                 "antworten": {b: f.get(b, "") for b in BUCHSTABEN},
                 "team": {"name": t["name"], "index": t["index"], "farbe": t["farbe"]},
+                "aufgedeckt": self.sp.get("aufgedeckt", len(BUCHSTABEN)),
                 "eingeloggt": self.sp["eingeloggt"],
                 "richtig": str(f.get("richtig", "")).upper() if self.sp["aufgeloest"] else None,
                 "design": self.design}
@@ -466,8 +474,12 @@ class Quiz:
         a["sichtbar"] = False
 
     def _wand(self, skip=False):
-        if self.sp["wand"]:
+        w = self.sp["wand"]
+        if w in (True, "felder"):
             self._zeigen("wand", GRAFIK_FELDER, self._felder_daten("wand"), skip)
+        elif w == "logo":
+            # dieselbe Grafik, damit der Aufbau Logo → Felder darin animiert werden kann
+            self._zeigen("wand", GRAFIK_FELDER, {**self._felder_daten("wand"), "logo": True, "gross": None, "hervor": None}, skip)
         else:
             self._ausblenden("wand")
 
@@ -501,9 +513,12 @@ class Quiz:
             json_schreiben(ARGS.spielstand, self.sp)
             return self.zustand()
 
-    def wand_setzen(self, an):
+    def wand_setzen(self, was):
+        if was not in ("aus", "logo", "felder"):
+            raise ServerFehler(400, "Wand: aus, logo oder felder")
+
         def f():
-            self.sp["wand"] = an
+            self.sp["wand"] = was
             self._wand()
         return self._befehl(f)
 
@@ -540,7 +555,26 @@ class Quiz:
         def f():
             if erzwingen:
                 self._status().pop(str(nr), None)
-            self.sp.update(aktiv=nr, eingeloggt=None, aufgeloest=False, sendebild="antworten")
+            # Stehen die Felder auf Sendung, wächst dort die Kategorie (die Frage kommt mit «Antworten»).
+            # Sonst geht das Sendebild gleich zu den Antworten.
+            sendebild = "felder" if self.sp["sendebild"] == "felder" else "antworten"
+            self.sp.update(aktiv=nr, hervor=None, aufgedeckt=0, eingeloggt=None, aufgeloest=False, sendebild=sendebild)
+            self._wand()
+            self._sendebild()
+        return self._befehl(f)
+
+    def hervor_setzen(self, nr):
+        """Ein Feld aufleuchten lassen (Vorstellen der Kategorien), None = keins."""
+        if nr is not None:
+            if not 1 <= nr <= ANZAHL_FELDER:
+                raise ServerFehler(400, f"Feld {nr} gibt es nicht")
+            if not (self.frage(nr) or {}).get("kategorie"):
+                raise ServerFehler(409, f"Feld {nr} hat keine Kategorie")
+            if self.sp["aktiv"]:
+                raise ServerFehler(409, "Während einer Frage nicht möglich")
+
+        def f():
+            self.sp["hervor"] = nr
             self._wand()
             self._sendebild()
         return self._befehl(f)
@@ -556,6 +590,25 @@ class Quiz:
 
         def f():
             self.sp["eingeloggt"] = b
+            self.sp["aufgedeckt"] = len(BUCHSTABEN)   # spätestens jetzt sind alle Antworten zu sehen
+            self._sendebild()
+        return self._befehl(f)
+
+    def aufdecken(self, anzahl=None):
+        """Nächste Antwort lesbar machen (anzahl=None) oder eine feste Anzahl 0–3."""
+        if not self.sp["aktiv"]:
+            raise ServerFehler(409, "Keine Kategorie gewählt")
+        jetzt = self.sp.get("aufgedeckt", len(BUCHSTABEN))
+        neu = min(jetzt + 1, len(BUCHSTABEN)) if anzahl is None else anzahl
+        if not 0 <= neu <= len(BUCHSTABEN):
+            raise ServerFehler(400, "Anzahl 0 bis 3")
+        if self.sp["sendebild"] != "antworten":
+            raise ServerFehler(409, "Erst die Frage aufs Sendebild («Antworten»)")
+        if self.sp["eingeloggt"] and neu < len(BUCHSTABEN):
+            raise ServerFehler(409, "Schon eingeloggt – alle Antworten bleiben sichtbar")
+
+        def f():
+            self.sp["aufgedeckt"] = neu
             self._sendebild()
         return self._befehl(f)
 
@@ -575,7 +628,8 @@ class Quiz:
             korrekt = self.sp["eingeloggt"] == richtig
             team = self.sp["dran"]
             self._status()[str(self.sp["aktiv"])] = {"status": "richtig" if korrekt else "falsch",
-                                                     "team": team, "antwort": self.sp["eingeloggt"]}
+                                                     "team": team, "antwort": self.sp["eingeloggt"],
+                                                     "punkte": self.daten["punkteRichtig"] if korrekt else 0}
             if korrekt:
                 self.sp["punkte"][team] += self.daten["punkteRichtig"]
             self.sp["aufgeloest"] = True
@@ -587,7 +641,7 @@ class Quiz:
         def f():
             if self.sp["aktiv"] and self.sp["aufgeloest"]:
                 self.sp["dran"] = 1 - self.sp["dran"]
-            self.sp.update(aktiv=None, eingeloggt=None, aufgeloest=False, sendebild="felder")
+            self.sp.update(aktiv=None, hervor=None, eingeloggt=None, aufgeloest=False, sendebild="felder")
             self._wand()
             self._sendebild()
         return self._befehl(f)
@@ -618,7 +672,7 @@ class Quiz:
         def f():
             st = self._status().pop(str(nr), None)
             if st and st.get("status") == "richtig" and st.get("team") in (0, 1):
-                self.sp["punkte"][st["team"]] -= self.daten["punkteRichtig"]
+                self.sp["punkte"][st["team"]] -= st.get("punkte", self.daten["punkteRichtig"])
             self._wand()
             self._sendebild()
         return self._befehl(f)
@@ -631,6 +685,7 @@ class Quiz:
 
         def f():
             self.sp["sendung"] = sid
+            self.sp["hervor"] = None
             self.meldung = self._pruefen()
             self._wand()
             self._sendebild()
@@ -640,7 +695,7 @@ class Quiz:
         """Punkte und Felder der aktiven Sendung auf null. Ausgänge bleiben, wie sie sind."""
         def f():
             self.sp["status"][self.sp["sendung"] or ""] = {}
-            self.sp.update(punkte=[0, 0], dran=0, aktiv=None, eingeloggt=None, aufgeloest=False)
+            self.sp.update(punkte=[0, 0], dran=0, aktiv=None, hervor=None, eingeloggt=None, aufgeloest=False)
             if self.sp["sendebild"] == "antworten":
                 self.sp["sendebild"] = "felder"
             self._wand()
@@ -685,7 +740,7 @@ class Quiz:
                 except ServerFehler as e:
                     self.warnungen.append(e.meldung)
                 self.ausgabe[a].update(instanz=None, grafik=None, sichtbar=False, daten=None)
-            self.sp.update(wand=False, sendebild="aus", moderator=False)
+            self.sp.update(wand="aus", sendebild="aus", moderator=False)
         return self._befehl(f)
 
     # ---------- Zustand für den Controller ----------
@@ -706,11 +761,13 @@ class Quiz:
             "felder": [{"nr": nr, "kategorie": (self.frage(nr) or {}).get("kategorie", ""),
                         **(status.get(str(nr)) or {"status": "offen"})} for nr in range(1, ANZAHL_FELDER + 1)],
             "aktiv": aktiv,
+            "hervor": self.sp.get("hervor"),
             "frage": {k: fr.get(k, "") for k in ("kategorie", "frage", "A", "B", "C", "richtig")} if fr else None,
+            "aufgedeckt": self.sp.get("aufgedeckt", len(BUCHSTABEN)),
             "eingeloggt": self.sp["eingeloggt"],
             "aufgeloest": self.sp["aufgeloest"],
             "ergebnis": ergebnis,
-            "wand": self.sp["wand"],
+            "wand": {True: "felder", False: "aus"}.get(self.sp["wand"], self.sp["wand"]),
             "sendebild": self.sp["sendebild"],
             "moderator": self.sp["moderator"],
             "punkteRichtig": self.daten["punkteRichtig"],
@@ -972,14 +1029,18 @@ class Handler(BaseHTTPRequestHandler):
             if len(t) > 2 and t[2] == "zuruecksetzen":
                 return q.feld_zuruecksetzen(zahl(arg))
             return q.feld_waehlen(zahl(arg), erzwingen=query.get("erzwingen") == "1")
+        if b == "hervor" and (zahl(arg) or arg == "aus"):
+            return q.hervor_setzen(zahl(arg) if arg != "aus" else None)
+        if b == "aufdecken":
+            return q.aufdecken(zahl(arg) if arg not in (None, "weiter") else None)
         if b == "einloggen":
             return q.einloggen(arg)
         if b == "aufloesen":
             return q.aufloesen()
         if b in ("uebersicht", "abbrechen"):
             return q.uebersicht()
-        if b == "wand" and arg in ("ein", "aus"):
-            return q.wand_setzen(arg == "ein")
+        if b == "wand" and arg in ("ein", "aus", "logo", "felder"):
+            return q.wand_setzen("felder" if arg == "ein" else arg)
         if b == "moderator" and arg in ("ein", "aus"):
             return q.moderator_setzen(arg == "ein")
         if b == "sendebild" and arg:

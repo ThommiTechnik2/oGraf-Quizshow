@@ -8,3 +8,5 @@ Daten/spielstand.json
 # Aus Grist geholt (lokaler Zwischenspeicher, Stand der Redaktion)
 Daten/quiz.json
 Daten/fotos/grist/
+# Referenzmaterial (Videos etc.), nur lokal
+Referenz/

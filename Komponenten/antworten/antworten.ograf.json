@@ -36,7 +36,16 @@
         "required": ["richtig"]
       }
     },
-    { "id": "zuruecksetzen", "name": "Rahmen und Grün entfernen", "schema": { "type": "object", "properties": {} } }
+    { "id": "zuruecksetzen", "name": "Rahmen und Grün entfernen", "schema": { "type": "object", "properties": {} } },
+    {
+      "id": "aufdecken",
+      "name": "Antworten aufdecken",
+      "schema": {
+        "type": "object",
+        "properties": { "anzahl": { "type": "integer", "minimum": 0, "maximum": 3, "title": "Lesbare Antworten (0–3)" } },
+        "required": ["anzahl"]
+      }
+    }
   ],
   "schema": {
     "type": "object",
@@ -61,6 +70,7 @@
           "farbe": { "type": "string", "title": "Farbe (leer = aus dem Design)" }
         }
       },
+      "aufgedeckt": { "type": "integer", "minimum": 0, "maximum": 3, "title": "Lesbare Antworten (0–3, fehlt = alle)", "default": 3 },
       "eingeloggt": { "type": ["string", "null"], "enum": ["A", "B", "C", null], "title": "Eingeloggt", "default": null },
       "richtig": { "type": ["string", "null"], "enum": ["A", "B", "C", null], "title": "Richtig (erst beim Auflösen)", "default": null },
       "design": { "type": "object", "title": "Design (Farben, Schrift, siehe gemeinsam.mjs)" }
