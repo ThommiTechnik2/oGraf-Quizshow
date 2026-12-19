@@ -40,6 +40,9 @@ try:
     pruefe(doc["Fragen"]["columns"]["Pruefung"].get("isFormula"), "Prüfung ist eine Formelspalte")
     pruefe(doc["Fragen"]["columns"]["Kategorie"].get("visibleCol") == doc["Kategorien"]["columns"]["Name"]["colRef"],
            "Fragen.Kategorie zeigt den Namen")
+    pruefe(doc["Fragen"]["columns"]["Kategorie"].get("displayFormula") == "$Kategorie.Name"
+           and doc["Fragen"]["columns"]["Sendung"].get("displayFormula") == "$Sendung.Bezeichnung",
+           "Anzeigespalten angelegt (SetDisplayFormula)")
     pruefe(all(c.get("untieColIdFromLabel") for c in doc["Fragen"]["columns"].values()), "Spalten-IDs von Beschriftung entkoppelt")
     beispiel = json.load(open(BEISPIEL, encoding="utf-8"))
     pruefe(len(doc["Fragen"]["rows"]) == len(beispiel["fragen"]), f"{len(beispiel['fragen'])} Beispielfragen übernommen")

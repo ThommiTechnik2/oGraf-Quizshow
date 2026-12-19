@@ -45,6 +45,19 @@ class H(BaseHTTPRequestHandler):
                 return self._antwort(404, {"error": "no attachment"})
             name, inhalt = ANHAENGE[aid]
             return self._antwort(200, roh=inhalt) if a.group(2) else self._antwort(200, {"fileName": name, "fileSize": len(inhalt)})
+        ap = re.fullmatch(r"/api/docs/([^/]+)/apply", pfad)
+        if ap and methode == "POST":
+            # nur SetDisplayFormula: Formel an der Spalte vermerken (colRef -> Spalte suchen)
+            with LOCK:
+                d = DOCS.setdefault(ap.group(1), {})
+                for akt in self._body():
+                    if akt[0] != "SetDisplayFormula":
+                        return self._antwort(400, {"error": f"action {akt[0]} not supported by mock"})
+                    _, tab, _feld, colref, formel = akt
+                    for f in d.get(tab, {}).get("columns", {}).values():
+                        if f.get("colRef") == colref:
+                            f["displayFormula"] = formel
+            return self._antwort(200, {"actionNum": 1, "retValues": [None]})
         m = re.fullmatch(r"/api/docs/([^/]+)/tables(?:/([^/]+)(?:/(records|columns)(/delete)?)?)?", pfad)
         if not m:
             return self._antwort(404, {"error": "Not found"})

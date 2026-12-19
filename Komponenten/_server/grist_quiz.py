@@ -172,6 +172,10 @@ class Grist:
     def spalten_aendern(self, tabelle, spalten):
         self._anfrage("PATCH", f"/tables/{tabelle}/columns", {"columns": spalten})
 
+    def aktionen(self, liste):
+        """Grist-Benutzeraktionen direkt ausführen (wie die Oberfläche es tut)."""
+        self._anfrage("POST", "/apply", liste)
+
     def zeilen(self, tabelle):
         return (self._anfrage("GET", f"/tables/{tabelle}/records") or {}).get("records", [])
 
@@ -251,11 +255,17 @@ def einrichten(grist, beispiel=None, ausgabe=print):
             ausgabe(f"  {tabelle}: Spalten ergänzt: {', '.join(d['id'] for d in fehlend)}")
         else:
             ausgabe(f"  {tabelle}: vollständig")
-    # Verweise sollen Namen zeigen, nicht Zeilennummern
+    # Verweise sollen Namen zeigen, nicht Zeilennummern. visibleCol allein reicht nicht: Grist braucht
+    # dazu eine (versteckte) Anzeigespalte, die die Oberfläche mit SetDisplayFormula anlegt – das tun wir auch.
     for (tabelle, spalte), (ziel, zielspalte) in ANZEIGE.items():
         ref = grist.spalten(ziel).get(zielspalte, {}).get("colRef")
-        if ref:
+        eigene = grist.spalten(tabelle).get(spalte, {}).get("colRef")
+        if ref and eigene:
             grist.spalten_aendern(tabelle, [{"id": spalte, "fields": {"visibleCol": ref}}])
+            try:
+                grist.aktionen([["SetDisplayFormula", tabelle, None, eigene, f"${spalte}.{zielspalte}"]])
+            except GristFehler as e:
+                ausgabe(f"  ! {tabelle}.{spalte}: Anzeige nicht gesetzt ({e}) – in Grist: Spalte → «Spalte anzeigen: {zielspalte}»")
         else:
             ausgabe(f"  ! {tabelle}.{spalte}: Anzeige bitte in Grist einstellen (Spalte → «Anzeigen: {zielspalte}»)")
     if "Table1" in vorhanden:
