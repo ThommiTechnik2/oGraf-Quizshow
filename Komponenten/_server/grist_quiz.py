@@ -20,9 +20,11 @@ Befehle:
   python3 grist_quiz.py pruefen
         Holt die Daten und zeigt pro Sendung, was noch fehlt.
 
-Konfiguration (JSON) in ~/.quiz-grist.json – ausserhalb von Repo und OneDrive, weil der Schlüssel drinsteht:
-  { "url": "http://localhost:8484", "doc": "<Dokument-ID>", "key": "<API-Schlüssel>" }
-Statt "key" geht auch "key_datei": "~/.grist_api_key" (Datei, die nur den Schlüssel enthält).
+Konfiguration (JSON) in ~/.quiz-grist.json – ausserhalb von Repo und OneDrive:
+  { "url": "http://localhost:8484", "doc": "<Dokument-ID>" }
+Der Schlüssel steht nicht hier drin: automatisch aus ~/.grist_api_key (eine Datei, die nur
+den Schlüssel enthält und für alle oGraf-Projekte denselben Grist-Account bedient), oder bei
+Bedarf abweichend über "key" bzw. "key_datei" in dieser Konfiguration.
 Umgebungsvariablen haben Vorrang: QUIZ_GRIST_URL, QUIZ_GRIST_DOC, QUIZ_GRIST_KEY, QUIZ_GRIST_CONFIG (andere Datei).
 Ohne Dokument-ID und Schlüssel bleibt Grist aus, das Quiz liest dann nur Daten/quiz.json.
 """
@@ -214,12 +216,13 @@ def verbindung(datei=None):
     url = os.environ.get("QUIZ_GRIST_URL") or k.get("url") or "http://localhost:8484"
     doc = os.environ.get("QUIZ_GRIST_DOC") or k.get("doc") or ""
     key = os.environ.get("QUIZ_GRIST_KEY") or k.get("key") or ""
-    if not key and k.get("key_datei"):
+    if not key:
         try:
-            with open(os.path.expanduser(k["key_datei"]), encoding="utf-8") as fh:
+            with open(os.path.expanduser(k.get("key_datei", "~/.grist_api_key")), encoding="utf-8") as fh:
                 key = fh.read().strip()
         except OSError as e:
-            print(f"Schlüsseldatei nicht lesbar: {e}", file=sys.stderr)
+            if k.get("key_datei"):
+                print(f"Schlüsseldatei nicht lesbar: {e}", file=sys.stderr)
     if not (doc and key) or "HIER" in key.upper():
         return None
     return Grist(url, doc, key)
