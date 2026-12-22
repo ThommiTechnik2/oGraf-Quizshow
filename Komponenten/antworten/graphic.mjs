@@ -5,8 +5,8 @@
  * darunter die drei Antworten A, B, C nebeneinander.
  *
  *   aufgedeckt: 0–3                      so viele Antworten sind lesbar (fehlt der Wert: alle)
- *   eingeloggt: "A" | "B" | "C" | null   die Antwort bekommt einen Rahmen in Teamfarbe
- *   richtig:    "A" | "B" | "C" | null   erst beim Auflösen gesetzt: die Antwort wird grün,
+ *   eingeloggt: "A" | "B" | "C" | ""     die Antwort bekommt einen Rahmen in Teamfarbe
+ *   richtig:    "A" | "B" | "C" | ""     erst beim Auflösen gesetzt: die Antwort wird grün,
  *                                        eine falsch eingeloggte Antwort rot
  *
  * Die Lösung steht also erst nach dem Auflösen in den Daten der Grafik.
@@ -186,7 +186,7 @@ export default class QuizAntworten extends QuizGrafik {
     const b = String(payload.antwort || payload.richtig || '').toUpperCase()
     if (id === 'einloggen') return BUCHSTABEN.includes(b) ? { eingeloggt: b } : null
     if (id === 'aufloesen') return BUCHSTABEN.includes(b) ? { richtig: b } : null
-    if (id === 'zuruecksetzen') return { eingeloggt: null, richtig: null }
+    if (id === 'zuruecksetzen') return { eingeloggt: '', richtig: '' }
     if (id === 'aufdecken') {
       const n = Number(payload.anzahl)
       return Number.isInteger(n) && n >= 0 && n <= BUCHSTABEN.length ? { aufgedeckt: n } : null

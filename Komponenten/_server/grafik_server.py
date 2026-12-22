@@ -378,6 +378,7 @@ class Quiz:
         return self.sp["status"].setdefault(self.sp["sendung"] or "", {})
 
     # ---------- Daten für die Grafiken ----------
+    # Kein None in diesen Daten: OGraf-Schemas kennen kein null. -1, 0 bzw. "" heisst «keins».
     def _felder_daten(self, ausgang):
         teams = self.teams()
         status = self._status()
@@ -397,10 +398,11 @@ class Quiz:
                     eintrag["foto"] = t["foto"]
                     eintrag["punkte"] = st.get("punkte", self.daten["punkteRichtig"])
             felder.append(eintrag)
-        gross = self.sp["aktiv"] - 1 if ausgang in ("wand", "sendung") and self.sp["aktiv"] else None
+        gross = self.sp["aktiv"] - 1 if ausgang in ("wand", "sendung") and self.sp["aktiv"] else -1
         hervor = self.sp.get("hervor")
-        hervor = hervor - 1 if hervor and not self.sp["aktiv"] else None
-        return {"ausgang": ausgang, "felder": felder, "gross": gross, "hervor": hervor, "design": self.design}
+        hervor = hervor - 1 if hervor and not self.sp["aktiv"] else -1
+        # logo immer mitschicken: updateAction ändert nur mitgeschickte Werte, das Ruhebild bliebe sonst stehen
+        return {"ausgang": ausgang, "felder": felder, "logo": False, "gross": gross, "hervor": hervor, "design": self.design}
 
     def _moderator_daten(self):
         teams = self.teams()
@@ -419,10 +421,10 @@ class Quiz:
                            "punkte": self.sp["punkte"][i], "dran": self.sp["dran"] == i} for i, t in enumerate(teams)],
                 "felder": felder,
                 "offen": sum(1 for e in felder if e["kategorie"] and e["status"] == "offen"),
-                "feld": aktiv, "kategorie": f.get("kategorie", ""), "frage": f.get("frage", ""),
+                "feld": aktiv or 0, "kategorie": f.get("kategorie", ""), "frage": f.get("frage", ""),
                 "antworten": {b: f.get(b, "") for b in BUCHSTABEN},
-                "richtig": str(f.get("richtig", "")).upper() or None if aktiv else None,
-                "eingeloggt": self.sp["eingeloggt"], "ergebnis": ergebnis,
+                "richtig": str(f.get("richtig") or "").upper(),
+                "eingeloggt": self.sp["eingeloggt"] or "", "ergebnis": ergebnis or "",
                 "punkteRichtig": self.daten["punkteRichtig"], "design": self.design}
 
     def _antworten_daten(self):
@@ -432,8 +434,8 @@ class Quiz:
                 "antworten": {b: f.get(b, "") for b in BUCHSTABEN},
                 "team": {"name": t["name"], "index": t["index"], "farbe": t["farbe"]},
                 "aufgedeckt": self.sp.get("aufgedeckt", len(BUCHSTABEN)),
-                "eingeloggt": self.sp["eingeloggt"],
-                "richtig": str(f.get("richtig", "")).upper() if self.sp["aufgeloest"] else None,
+                "eingeloggt": self.sp["eingeloggt"] or "",
+                "richtig": str(f.get("richtig") or "").upper() if self.sp["aufgeloest"] else "",
                 "design": self.design}
 
     # ---------- Ausgänge ----------
@@ -479,7 +481,7 @@ class Quiz:
             self._zeigen("wand", GRAFIK_FELDER, self._felder_daten("wand"), skip)
         elif w == "logo":
             # dieselbe Grafik, damit der Aufbau Logo → Felder darin animiert werden kann
-            self._zeigen("wand", GRAFIK_FELDER, {**self._felder_daten("wand"), "logo": True, "gross": None, "hervor": None}, skip)
+            self._zeigen("wand", GRAFIK_FELDER, {**self._felder_daten("wand"), "logo": True, "gross": -1, "hervor": -1}, skip)
         else:
             self._ausblenden("wand")
 

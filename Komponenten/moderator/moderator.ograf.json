@@ -30,17 +30,63 @@
           }
         }
       },
-      "felder": { "type": "array", "title": "Felder (wie bei der Felder-Grafik)" },
+      "felder": {
+        "type": "array", "title": "Felder (wie bei der Felder-Grafik)", "maxItems": 12,
+        "items": {
+          "type": "object",
+          "properties": {
+            "nr": { "type": "integer", "title": "Feld" },
+            "kategorie": { "type": "string", "title": "Kategorie" },
+            "status": { "type": "string", "enum": ["offen", "richtig", "falsch"], "default": "offen", "title": "Zustand" },
+            "team": {
+              "type": "object", "title": "Team (bei richtig/falsch)",
+              "properties": { "index": { "type": "integer" }, "farbe": { "type": "string" } }
+            }
+          }
+        }
+      },
       "offen": { "type": "integer", "title": "Anzahl offener Felder" },
-      "feld": { "type": ["integer", "null"], "title": "Gewähltes Feld" },
+      "feld": { "type": "integer", "minimum": 0, "maximum": 12, "title": "Gewähltes Feld (1–12, 0 = keins)", "default": 0 },
       "kategorie": { "type": "string", "title": "Kategorie" },
       "frage": { "type": "string", "title": "Frage (leer = Übersicht)" },
       "antworten": { "type": "object", "properties": { "A": { "type": "string" }, "B": { "type": "string" }, "C": { "type": "string" } } },
-      "richtig": { "type": ["string", "null"], "title": "Richtige Antwort (immer sichtbar)" },
-      "eingeloggt": { "type": ["string", "null"] },
-      "ergebnis": { "type": ["string", "null"], "enum": ["richtig", "falsch", null] },
+      "richtig": { "type": "string", "enum": ["", "A", "B", "C"], "title": "Richtige Antwort (immer sichtbar)", "default": "" },
+      "eingeloggt": { "type": "string", "enum": ["", "A", "B", "C"], "title": "Eingeloggt (leer = keine)", "default": "" },
+      "ergebnis": { "type": "string", "enum": ["", "richtig", "falsch"], "title": "Ergebnis (leer = noch offen)", "default": "" },
       "punkteRichtig": { "type": "integer" },
-      "design": { "type": "object" }
+      "design": {
+        "type": "object",
+        "title": "Design (leer = Standard aus gemeinsam.mjs)",
+        "properties": {
+          "schrift": { "type": "string", "title": "Schrift" },
+          "schriftGewicht": { "type": "integer", "title": "Schriftgewicht" },
+          "versalien": { "type": "string", "title": "Versalien (uppercase | none)" },
+          "hintergrund": { "type": "string", "title": "Hintergrund der Wand" },
+          "logo": { "type": "string", "title": "Logo im Ruhebild (URL)" },
+          "titel": { "type": "string", "title": "Titel im Ruhebild ohne Logo" },
+          "feld": { "type": "string", "title": "Feld" },
+          "feldRand": { "type": "string", "title": "Feld: Rand" },
+          "feldText": { "type": "string", "title": "Feld: Text" },
+          "akzent": { "type": "string", "title": "Akzent" },
+          "akzentText": { "type": "string", "title": "Akzent: Text" },
+          "hervor": { "type": "string", "title": "Hervorgehoben" },
+          "hervorText": { "type": "string", "title": "Hervorgehoben: Text" },
+          "frage": { "type": "string", "title": "Frage" },
+          "frageText": { "type": "string", "title": "Frage: Text" },
+          "richtig": { "type": "string", "title": "Richtig" },
+          "richtigText": { "type": "string", "title": "Richtig: Text" },
+          "falsch": { "type": "string", "title": "Falsch" },
+          "falschText": { "type": "string", "title": "Falsch: Text" },
+          "strich": { "type": "string", "title": "Strich" },
+          "strichBreite": { "type": "number", "title": "Strichbreite (px)" },
+          "falschDeckkraft": { "type": "number", "title": "Deckkraft bei falsch (0–1)" },
+          "team1": { "type": "string", "title": "Farbe Team 1" },
+          "team2": { "type": "string", "title": "Farbe Team 2" },
+          "rahmenBreite": { "type": "number", "title": "Rahmenbreite (px)" },
+          "punkteEinheit": { "type": "string", "title": "Einheit hinter den Punkten" },
+          "radius": { "type": "number", "title": "Eckenradius (px)" }
+        }
+      }
     }
   }
 }

@@ -7,8 +7,8 @@
  *   sendung  1920×1080, nur die Felder, dazwischen transparent (Fill/Key)
  *
  * data.gross = Index des gewählten Feldes: das Feld leuchtet kurz auf und wächst zur grossen
- *              Kategorie (Wand: ganze Fläche, Sendebild: Bereich der Felder).
- * data.hervor = Index eines Feldes, das aufleuchtet (Vorstellen der Kategorien), null = keins.
+ *              Kategorie (Wand: ganze Fläche, Sendebild: Bereich der Felder), -1 = Übersicht.
+ * data.hervor = Index eines Feldes, das aufleuchtet (Vorstellen der Kategorien), -1 = keins.
  * data.logo   = true: Ruhebild (Logo bzw. Titel aus dem Design) statt der Felder (nur Wand).
  *              Von dort zu den Feldern läuft der Aufbau: leeres Raster, dann die Kategorien
  *              in zufälliger Reihenfolge. Auf der Wand läuft dieser Aufbau auch beim Einblenden.
@@ -106,6 +106,12 @@ export default class QuizFelder extends QuizGrafik {
     this._gross = { el: q('.gross'), text: q('.gross .text') }
   }
 
+  /** Index des grossen Feldes oder null (in den Daten: -1 = Übersicht). */
+  _grossIndex (daten = this._data) {
+    const g = daten.gross
+    return Number.isInteger(g) && g >= 0 && g < ANZAHL ? g : null
+  }
+
   /** Index des hervorgehobenen Feldes oder null (leere Felder leuchten nicht). */
   _hervor (daten = this._data) {
     const h = daten.hervor
@@ -165,8 +171,8 @@ export default class QuizFelder extends QuizGrafik {
     this._felder.forEach((f, i) => this._feldSetzen(i, this._feldDaten(i)))
     const h = this._hervor()
     this._felder.forEach((f, i) => this._hellSetzen(i, i === h))
-    const g = this._data.gross
-    if (g !== null && g !== undefined && this._feldDaten(g).status !== 'leer') this._grossSetzen(g)
+    const g = this._grossIndex()
+    if (g !== null && this._feldDaten(g).status !== 'leer') this._grossSetzen(g)
     else this._gross.el.style.opacity = '0'
   }
 
@@ -229,8 +235,8 @@ export default class QuizFelder extends QuizGrafik {
       a.push(this._anim(f.el, [{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'scale(1)' }],
         { duration: ZEIT.ein, delay: (n++) * ZEIT.versatz, easing: 'cubic-bezier(.2,.8,.2,1)' }, skip))
     })
-    const g = this._data.gross
-    if (g !== null && g !== undefined && this._feldDaten(g).status !== 'leer') {
+    const g = this._grossIndex()
+    if (g !== null && this._feldDaten(g).status !== 'leer') {
       this._grossSetzen(g)
       a.push(this._anim(this._gross.el, [{ opacity: 0 }, { opacity: 1 }], { duration: ZEIT.ein, easing: 'linear' }, skip))
     }
@@ -247,8 +253,8 @@ export default class QuizFelder extends QuizGrafik {
   }
 
   async _wechseln (alt, neu, skip) {
-    const ag = alt.gross ?? null
-    const ng = neu.gross ?? null
+    const ag = this._grossIndex(alt)
+    const ng = this._grossIndex(neu)
     if (alt.ausgang !== neu.ausgang || JSON.stringify(alt.layout) !== JSON.stringify(neu.layout)) {
       // anderes Layout: neu aufbauen, ohne Animation
       this._aufbauen(); this._setzen()
@@ -269,7 +275,7 @@ export default class QuizFelder extends QuizGrafik {
         this._felder.forEach((f, i) => { this._feldSetzen(i, this._feldDaten(i)); this._hellSetzen(i, i === h) })
         await this._anim(this._logo, [{ opacity: 1 }, { opacity: 0 }], { duration: ZEIT.aus, easing: 'ease-out' }, skip)
         await this._aufbau(skip)
-        const g = neu.gross ?? null
+        const g = ng
         if (g !== null && this._feldDaten(g).status !== 'leer') await this._grossEin(g, skip)
       }
       return
@@ -378,10 +384,10 @@ export default class QuizFelder extends QuizGrafik {
       const n = Number(payload.feld)
       return Number.isInteger(n) && n >= 1 && n <= ANZAHL ? { gross: n - 1 } : null
     }
-    if (id === 'uebersicht') return { gross: null }
+    if (id === 'uebersicht') return { gross: -1 }
     if (id === 'hervor') {
       const n = Number(payload.feld)
-      return Number.isInteger(n) && n >= 1 && n <= ANZAHL ? { hervor: n - 1 } : { hervor: null }
+      return Number.isInteger(n) && n >= 1 && n <= ANZAHL ? { hervor: n - 1 } : { hervor: -1 }
     }
     return null
   }

@@ -36,7 +36,7 @@
         "required": ["richtig"]
       }
     },
-    { "id": "zuruecksetzen", "name": "Rahmen und Grün entfernen", "schema": { "type": "object", "properties": {} } },
+    { "id": "zuruecksetzen", "name": "Rahmen und Grün entfernen", "schema": null },
     {
       "id": "aufdecken",
       "name": "Antworten aufdecken",
@@ -71,9 +71,41 @@
         }
       },
       "aufgedeckt": { "type": "integer", "minimum": 0, "maximum": 3, "title": "Lesbare Antworten (0–3, fehlt = alle)", "default": 3 },
-      "eingeloggt": { "type": ["string", "null"], "enum": ["A", "B", "C", null], "title": "Eingeloggt", "default": null },
-      "richtig": { "type": ["string", "null"], "enum": ["A", "B", "C", null], "title": "Richtig (erst beim Auflösen)", "default": null },
-      "design": { "type": "object", "title": "Design (Farben, Schrift, siehe gemeinsam.mjs)" }
+      "eingeloggt": { "type": "string", "enum": ["", "A", "B", "C"], "title": "Eingeloggt (leer = keine)", "default": "" },
+      "richtig": { "type": "string", "enum": ["", "A", "B", "C"], "title": "Richtig (erst beim Auflösen, vorher leer)", "default": "" },
+      "design": {
+        "type": "object",
+        "title": "Design (leer = Standard aus gemeinsam.mjs)",
+        "properties": {
+          "schrift": { "type": "string", "title": "Schrift" },
+          "schriftGewicht": { "type": "integer", "title": "Schriftgewicht" },
+          "versalien": { "type": "string", "title": "Versalien (uppercase | none)" },
+          "hintergrund": { "type": "string", "title": "Hintergrund der Wand" },
+          "logo": { "type": "string", "title": "Logo im Ruhebild (URL)" },
+          "titel": { "type": "string", "title": "Titel im Ruhebild ohne Logo" },
+          "feld": { "type": "string", "title": "Feld" },
+          "feldRand": { "type": "string", "title": "Feld: Rand" },
+          "feldText": { "type": "string", "title": "Feld: Text" },
+          "akzent": { "type": "string", "title": "Akzent" },
+          "akzentText": { "type": "string", "title": "Akzent: Text" },
+          "hervor": { "type": "string", "title": "Hervorgehoben" },
+          "hervorText": { "type": "string", "title": "Hervorgehoben: Text" },
+          "frage": { "type": "string", "title": "Frage" },
+          "frageText": { "type": "string", "title": "Frage: Text" },
+          "richtig": { "type": "string", "title": "Richtig" },
+          "richtigText": { "type": "string", "title": "Richtig: Text" },
+          "falsch": { "type": "string", "title": "Falsch" },
+          "falschText": { "type": "string", "title": "Falsch: Text" },
+          "strich": { "type": "string", "title": "Strich" },
+          "strichBreite": { "type": "number", "title": "Strichbreite (px)" },
+          "falschDeckkraft": { "type": "number", "title": "Deckkraft bei falsch (0–1)" },
+          "team1": { "type": "string", "title": "Farbe Team 1" },
+          "team2": { "type": "string", "title": "Farbe Team 2" },
+          "rahmenBreite": { "type": "number", "title": "Rahmenbreite (px)" },
+          "punkteEinheit": { "type": "string", "title": "Einheit hinter den Punkten" },
+          "radius": { "type": "number", "title": "Eckenradius (px)" }
+        }
+      }
     }
   }
 }

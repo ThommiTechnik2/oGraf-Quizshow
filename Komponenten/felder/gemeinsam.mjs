@@ -156,7 +156,8 @@ export class QuizGrafik extends HTMLElement {
         ? params.goto
         : (this._sichtbar ? 0 : -1) + (Number.isInteger(params.delta) ? params.delta : 1)
       if (ziel >= 1) {           // ein Schritt: ein weiterer playAction blendet aus
-        await this._aus(skip)
+        if (this._sichtbar) await this._aus(skip)
+        this._sichtbar = false
         return { statusCode: 200, statusMessage: 'Ausgeblendet', currentStep: undefined }
       }
       if (!this._sichtbar) {
